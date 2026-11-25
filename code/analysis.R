@@ -417,35 +417,49 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
   st_names = st_labels_en
   st_names_used = st_names[st_pres]
   st_sep_strat_used = st_sep_strat[st_pres]
+  # systems tract labels, shown in the first facet only
   df_text = data.frame(time = 0.5* (head(st_sep_strat_used, -1) + tail(st_sep_strat_used, -1)),
-                       height = rep(2.5, length(st_sep_strat_used)-1),
-                       label = st_names_used)
-  
+                       label = st_names_used,
+                       ext_scen = factor("constant",
+                                         levels = levels(df$ext_scen),
+                                         ordered = TRUE))
+
+  scen_labels = c("constant" = "Constant",
+                  "HST" = "HST",
+                  "RST" = "RST",
+                  "LST" = "LST",
+                  "TST" = "TST")
+
   p = df |>
     filter(!is.na(l_occ_h)) |>
-    ggplot(aes(x = l_occ_h, y = ext_scen, fill = ext_scen)) +
-    geom_density_ridges(stat = "binline",
-                        breaks = seq(0,admtools::max_height(adm), length.out = 30),
-                        scale = 0.9)+
+    ggplot(aes(x = l_occ_h, fill = ext_scen)) +
+    # frequency: proportion of last occurrences per scenario in each bin
+    geom_histogram(aes(y = after_stat(density * width)),
+                   breaks = seq(0, admtools::max_height(adm), length.out = 30),
+                   color = "black",
+                   linewidth = 0.2) +
     geom_vline(xintercept = tail(head(st_sep_strat_used, -1),-1),
                linetype = "dashed",
                color = "black") +
     geom_text(data = df_text,
               aes(x = time,
-                  y = height,
+                  y = Inf,
                   label = label),
+              hjust = 1.1,
+              size = 3,
               inherit.aes = FALSE) +
+    facet_wrap(~ext_scen,
+               nrow = 1,
+               labeller = as_labeller(scen_labels)) +
     coord_flip() +
+    scale_y_continuous(breaks = scales::breaks_pretty(n = 2)) +
     labs(title = title,
-         y = "Extinction Scenario",
+         subtitle = "Extinction Scenario",
+         y = "Frequency",
          x = "Stratigraphic Height [m]",
          fill = "Extinction Scenario") +
-    theme(legend.position = "none") +
-    scale_y_discrete(labels = c("constant" = "Constant",
-                                "HST" = "HST",
-                                "RST" = "RST",
-                                "LST" = "LST",
-                                "TST" = "TST"))
+    theme(legend.position = "none",
+          plot.subtitle = element_text(hjust = 0.5, face = "italic"))
   return(p)
 }
 
