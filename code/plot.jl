@@ -20,8 +20,62 @@ const st_div = 0.25u"Myr":0.5u"Myr":3.75u"Myr"
 const st_labels = ["TST1", "HST1", "RST1", "LST1", "TST2", "HST2", "RST2", "LST2", "TST3"]
 const st_pos = [0.125u"Myr", 0.5u"Myr":0.5u"Myr":3.5u"Myr"..., 3.875u"Myr"]
 const pos_linestyle=:solid
-const pos_linewidth=2
 const pos_color=:black
+
+# Figure settings following the Paleobiology Electronic Figure Guidelines
+# (1 col = 9 cm, 2 col = 18 cm, max height 24 cm, sans serif >= 8 pt,
+# lines >= 0.3 pt, vector PDF with embedded fonts, names Fig<N>_<1|2>col.pdf).
+# Figures are drawn at their final size: 1 Makie unit = 1 pt (saved with pt_per_unit = 1)
+const cm = 72 / 2.54           # pt per cm
+const pab_width = Dict(1 => 9cm, 2 => 18cm)
+const pab_max_h = 24cm
+const lw_main = 1.0            # data lines [pt]
+const lw_loc = 0.75            # sampling locations [pt]
+const lw_ref = 0.6             # coeval lines / systems tract boundaries [pt]
+const lw_unconf = 0.5          # unconformities [pt]
+const lw_sealevel = 1.0        # sea level in profiles [pt]
+const raster_ppu = 4           # rasterization (px per pt) for meshes and heatmaps in PDFs, ~290 dpi
+const pos_linewidth = lw_loc
+
+# font lookup by name ("Arial Bold") can resolve to Arial Rounded MT Bold, so use
+# the font file directly where it is known
+const arial_bold = let f = joinpath(get(ENV, "WINDIR", "C:/Windows"), "Fonts", "arialbd.ttf")
+    isfile(f) ? f : "Arial Bold"
+end
+
+const pab_theme = Theme(
+    fontsize = 8,
+    fonts = (regular = "Arial", bold = arial_bold),
+    figure_padding = 4,
+    backgroundcolor = :white,
+    Axis = (titlefont = :regular, titlesize = 9,
+            xgridvisible = false, ygridvisible = false,
+            spinewidth = 0.5, xtickwidth = 0.5, ytickwidth = 0.5,
+            topspinevisible = false, rightspinevisible = false),
+    Axis3 = (titlefont = :regular, titlesize = 9),
+    Lines = (linewidth = lw_main,),
+    LineSegments = (linewidth = lw_main,),
+    Text = (fontsize = 8,),
+    Colorbar = (spinewidth = 0.5, tickwidth = 0.5, size = 8),
+    Legend = (framewidth = 0.5, backgroundcolor = :white),
+)
+
+# panel label: bold, 10 pt, upper left corner of the panel at fig[rows, cols]
+panel_label!(fig, rows, cols, txt) = Label(fig[rows, cols, TopLeft()], txt;
+    fontsize = 10, font = :bold, padding = (0, 6, 4, 0), halign = :right)
+
+# save as vector PDF (fonts embedded by Cairo) plus a 600 dpi PNG preview
+function pab_save(fig, fig_no, cols; dir = "figs/ms")
+    w, h = fig.scene.viewport[].widths
+    # Makie rounds the figure size to whole units (pt)
+    @assert abs(w - pab_width[cols]) <= 1 "figure width must be $(cols) column(s)"
+    @assert h <= pab_max_h + 1e-6 "figure height exceeds 24 cm"
+    mkpath(dir)
+    stem = joinpath(dir, "Fig$(fig_no)_$(cols)col")
+    save("$(stem).pdf", fig; pt_per_unit = 1)
+    save("$(stem).png", fig; px_per_unit = 600 / 72)
+    return stem
+end
 const Rate = typeof(1.0u"m/Myr")
 const Amount = typeof(1.0u"m")
 const Length = typeof(1.0u"m")
@@ -32,7 +86,6 @@ const water_depth_label = "Water depth [m]"
 const production_label = "Production [m/Myr]"
 const distance_label = "Distance from shore [km]"
 const depth_label = "Depth [m]"
-const subfig_label_fontsize = 24
 
 TAG1 = "platform"
 TAG2 = "ramp"
@@ -103,12 +156,12 @@ function profile_plot!(ax::Axis, header::Header, data::DataSlice; color::Abstrac
     ax.ylabel = "Depth [m]"
 
     c = reshape(color, n_x * n_t)
-    mesh!(ax, v, f; color=vcat(c, c), mesh_args...)
+    mesh!(ax, v, f; color=vcat(c, c), rasterize=raster_ppu, mesh_args...)
 end
 
 function plot_sealevel!(ax::Axis, header::Header)
     sea_level = header.sea_level[end] |> in_units_of(u"m")
-    hlines!(ax, sea_level, color=:lightblue, linewidth=5, label="end sea level")
+    hlines!(ax, sea_level, color=:lightblue, linewidth=lw_sealevel, label="end sea level")
 end
 
 
@@ -138,11 +191,11 @@ function sediment_profile!(ax::Axis, header::Header, data::DataSlice;
     minwidth = 10
     if show_unconformities
         plot_unconformities(ax, header, data,minwidth; label = "unconformities",
-                        color=:white, linestyle=:dash, linewidth=1)
+                        color=:white, linestyle=:dash, linewidth=lw_unconf)
     end
 
     if show_coeval_lines
-        coeval_lines!(ax, header, data, age_depth_model(header, data), collect(st_div); color=:black, linestyle=:dash)
+        coeval_lines!(ax, header, data, age_depth_model(header, data), collect(st_div); color=:black, linestyle=:dash, linewidth=lw_ref)
     end
 
     ax.title = title
@@ -200,7 +253,7 @@ function dominant_facies!(ax::Axis, header::Header, data::DataSlice;
         heatmap!(ax, xkm, tmyr, dominant_facies;
             colormap=cgrad(colors[1:n_facies], n_facies, categorical=true),
             colorrange=(0.5, n_facies + 0.5),
-            nan_color = :white)
+            nan_color = :white, rasterize = raster_ppu)
     elseif show == :preserved
         sc = stratigraphic_column(data)
         dominant_facies = colormax(sc)
@@ -210,7 +263,7 @@ function dominant_facies!(ax::Axis, header::Header, data::DataSlice;
         heatmap!(ax, xkm, tmyr, dominant_facies;
             colormap=cgrad(colors[1:n_facies], n_facies, categorical=true),
             colorrange=(0.5, n_facies + 0.5),
-            nan_color = :white)
+            nan_color = :white, rasterize = raster_ppu)
     else
         sc = stratigraphic_column(data)
         dominant_facies_model = colormax(data.deposition)
@@ -219,7 +272,7 @@ function dominant_facies!(ax::Axis, header::Header, data::DataSlice;
         heatmap!(ax, xkm, tmyr, dominant_facies_model;
             colormap=cgrad(colors[1:n_facies], n_facies, categorical=true),
             colorrange=(0.5, n_facies + 0.5), alpha=0.3,
-            nan_color = :white)
+            nan_color = :white, rasterize = raster_ppu)
         dominant_facies_preserved = colormax(sc)
         dominant_facies_preserved = Matrix{Union{Missing, Int}}(dominant_facies_preserved)
         combined_acc = dropdims(sum(sc, dims = 1), dims = 1) |> in_units_of(u"m")
@@ -227,7 +280,7 @@ function dominant_facies!(ax::Axis, header::Header, data::DataSlice;
         heatmap!(ax, xkm, tmyr, dominant_facies_preserved;
             colormap=cgrad(colors[1:n_facies], n_facies, categorical=true),
             colorrange=(0.5, n_facies + 0.5),
-            nan_color = :transparent)
+            nan_color = :transparent, rasterize = raster_ppu)
     end
 
     #contourf!(ax, xkm, tmyr, wd;
@@ -264,89 +317,92 @@ function age_depth_model(header::Header, data::DataSlice)
     return h
 end
 
-plot_supp_fig = function(tag, name)
-    fig = Figure(size=(1200, 1000), backgroundcolor=:gray80)
+const tag_titles = Dict(TAG1 => "Platform", TAG2 => "Ramp")
+
+plot_supp_fig = function(tag, fig_no)
+    # 2 x 2 layout: A profile | facies legend
+    #               B Wheeler | C sea level
+    fig = Figure(size=(18cm, 16cm))
 
     header, data = read_slice("data/$(tag).h5", :profile)
 
     adm = age_depth_model(header, data)
 
-
     ax_sed = Axis(fig[1,1])
     ax_wheel = Axis(fig[2,1])
     linkxaxes!(ax_sed, ax_wheel)
-    sediment_profile!(ax_sed, header, data, show_coeval_lines=false, show_unconformities = true)
-    coeval_lines!(ax_sed, header, data, adm, collect(st_div); color=:black, linestyle=:dash)
+    sediment_profile!(ax_sed, header, data, show_coeval_lines=false, show_unconformities = true,
+                      title = "$(tag_titles[tag]): Sediment profile")
+    coeval_lines!(ax_sed, header, data, adm, collect(st_div); color=:black, linestyle=:dash, linewidth=lw_ref)
     for loc in sampl_loc
-        lines!(ax_sed,fill(loc, 2) |> in_units_of(u"km"), [-180, 0],color=:black, linestyle=:solid)
+        lines!(ax_sed,fill(loc, 2) |> in_units_of(u"km"), [-180, 0],color=pos_color, linewidth=pos_linewidth, linestyle=pos_linestyle)
     end
 
-
     ft = dominant_facies!(ax_wheel, header, data, show=:both)
+    ax_wheel.title = "$(tag_titles[tag]): Wheeler diagram"
     pos_min = header.axes.x |> in_units_of(u"km") |> minimum
     pos_max = header.axes.x |> in_units_of(u"km") |> maximum
     for st_bdr in st_div
         lines!(ax_wheel, [pos_min, pos_max], fill(st_bdr, 2) |> in_units_of(u"Myr"),
-        color = :black,
+        color = :black, linewidth = lw_ref,
         linestyle=:dash)
     end
-    for (i, st_lab) in enumerate(st_labels)
-        text!(ax_wheel, 15u"km" |> in_units_of(u"km"), st_pos[i] |> in_units_of(u"Myr"); text = st_lab,
-        align=(:center, :center) )
-    end
+    # systems tract labels are shown in panel C (same time axis), not on top of the data
     for loc in sampl_loc
         lines!(ax_wheel, fill(loc, 2) |> in_units_of(u"km"), [header.axes.t[1], header.axes.t[end]] |> in_units_of(u"Myr"),
         color=pos_color, linewidth=pos_linewidth,
         linestyle=pos_linestyle)
     end
 
-    Colorbar(fig[3,1], ft, vertical = false, ticks=(1:3, ["Euphotic", "Oligophotic", "Aphotic"]), label="Dominant Facies")
+    # facies legend in the otherwise empty upper right cell
+    Colorbar(fig[1,2], ft, vertical = true, height = Relative(0.6), tellheight = false,
+             ticks=(1:3, ["Euphotic", "Oligophotic", "Aphotic"]), label="Dominant Facies")
 
     min_sl = minimum(header.sea_level) |> in_units_of(u"m")
     max_sl = maximum(header.sea_level) |> in_units_of(u"m")
-    fig_ext = 4
-    text_adjust = 2
+    fig_ext = 14   # room for the systems tract labels right of the curve
     ax_sl = Axis(fig[2, 2], title = "Sea level curve",xlabel = "Eustatic sea level [m]",
     limits = ((min_sl, max_sl + fig_ext), (header.axes.t[1] |> in_units_of(u"Myr"), header.axes.t[end]|> in_units_of(u"Myr"))))
     lines!(ax_sl, header.sea_level |> in_units_of(u"m") , header.axes.t|> in_units_of(u"Myr"))
     for st_bdr in st_div
         lines!(ax_sl, [min_sl, max_sl + fig_ext], fill(st_bdr, 2) |> in_units_of(u"Myr"),
-        color = :black, linestyle = :dash)
+        color = :black, linestyle = :dash, linewidth = lw_ref)
     end
     for (i, st_lab) in enumerate(st_labels)
-        text!(ax_sl, max_sl + text_adjust, st_pos[i] |> in_units_of(u"Myr"); text = st_lab ,
-        align = (:center, :center))
+        text!(ax_sl, max_sl + fig_ext, st_pos[i] |> in_units_of(u"Myr"); text = st_lab ,
+        align = (:right, :center), offset = (-2, 0))
     end
 
     linkyaxes!(ax_wheel, ax_sl)
-    Label(fig[1,1, TopLeft()], "A", fontsize=subfig_label_fontsize)
-    Label(fig[2,1, TopLeft()], "B", fontsize=subfig_label_fontsize)
-    Label(fig[2,2, TopLeft()], "C", fontsize=subfig_label_fontsize)
-    save(name, fig)
+    colsize!(fig.layout, 2, Relative(0.3))
+    panel_label!(fig, 1, 1, "A")
+    panel_label!(fig, 2, 1, "B")
+    panel_label!(fig, 2, 2, "C")
+    pab_save(fig, fig_no, 2; dir = "figs/sm")
 end
 
-plot_sfig3() = plot_supp_fig( TAG1, "figs/sm/sfig3_platform_detail.png")
-plot_sfig4() = plot_supp_fig(TAG2, "figs/sm/sfig4_ramp_detail.png")
+plot_sfig3() = plot_supp_fig(TAG1, "S3")
+plot_sfig4() = plot_supp_fig(TAG2, "S4")
 
 
 plot_fig1 = function()
-    fig = Figure(size=(1200, 1000), backgroundcolor=:gray80)
+    fig = Figure(size=(18cm, 16cm))
 
     header, data = read_slice("data/$(TAG1).h5", :profile)
     ax = Axis(fig[1:2, 1:2])
     sediment_profile!(ax, header, data, show_unconformities = true, show_coeval_lines = false, title = "Platform profile")
-    coeval_lines!(ax, header, data, age_depth_model(header, data), [0.25:0.5:3.75;]u"Myr", linewidth = 2, color = :black, linestyle = :solid)
+    coeval_lines!(ax, header, data, age_depth_model(header, data), [0.25:0.5:3.75;]u"Myr", linewidth = lw_ref, color = :black, linestyle = :solid)
     ax.xlabel = distance_label
     ax.ylabel = depth_label
-    Label(fig[1:2, 1:2, TopLeft()], "A", fontsize = subfig_label_fontsize)
+    panel_label!(fig, 1:2, 1:2, "A")
 
     header, data = read_slice("data/$(TAG2).h5", :profile)
     ax = Axis(fig[1:2, 4:5])
     sediment_profile!(ax, header, data, show_unconformities = true, show_coeval_lines = false, title = "Ramp profile")
-    coeval_lines!(ax, header, data, age_depth_model(header, data), [0.25:0.5:3.75;]u"Myr", linewidth = 2, color = :black, linestyle = :solid)
+    coeval_lines!(ax, header, data, age_depth_model(header, data), [0.25:0.5:3.75;]u"Myr", linewidth = lw_ref, color = :black, linestyle = :solid)
     ax.xlabel = distance_label
     ax.ylabel = depth_label
-    Label(fig[1:2, 4:5, TopLeft()], "D",fontsize = subfig_label_fontsize)
+    panel_label!(fig, 1:2, 4:5, "D")
 
     ax_prod1 = Axis(fig[1, 3])
     max_depth = minimum(header.initial_topography)
@@ -355,8 +411,9 @@ plot_fig1 = function()
     end
     ax_prod1.ylabel = water_depth_label
     ax_prod1.xlabel = production_label
-    ax_prod1.title = "Production Platform"
-    Label(fig[1, 3, TopLeft()], "B", fontsize = subfig_label_fontsize)
+    ax_prod1.title = "Platform"
+    ax_prod1.xticks = 0:200:600
+    panel_label!(fig, 1, 3, "B")
 
     ax_prod2 = Axis(fig[2, 3])
     max_depth = minimum(header.initial_topography)
@@ -365,59 +422,82 @@ plot_fig1 = function()
     end
     ax_prod2.ylabel = water_depth_label
     ax_prod2.xlabel = production_label
-    ax_prod2.title = "Production Ramp"
+    ax_prod2.title = "Ramp"
+    ax_prod2.xticks = 0:200:600
     linkxaxes!(ax_prod1, ax_prod2)
-
-    Label(fig[2,3, TopLeft()], "C",fontsize = subfig_label_fontsize)
+    panel_label!(fig, 2, 3, "C")
 
     ax = Axis(fig[3, 4:5])
     header, data = read_slice("data/$(TAG2).h5", :profile)
     dominant_facies!(ax, header, data)
-    Label(fig[3,4:5, TopLeft()], "G",fontsize = subfig_label_fontsize)
+    panel_label!(fig, 3, 4:5, "G")
 
     ax = Axis(fig[3, 1:2])
     header, data = read_slice("data/$(TAG1).h5", :profile)
     dominant_facies!(ax, header, data)
-    Label(fig[3, 1:3, TopLeft()], "E",fontsize = subfig_label_fontsize)
+    panel_label!(fig, 3, 1:2, "E")
 
-    ax = Axis(fig[3, 3], title = "Eustatic sea level",xlabel = "Sea level [m]",
+    ax = Axis(fig[3, 3], title = "Sea level",xlabel = "Eustatic sea level [m]",
     limits = (nothing, (header.axes.t[1] |> in_units_of(u"Myr"), header.axes.t[end]|> in_units_of(u"Myr"))))
     lines!(ax, header.sea_level |> in_units_of(u"m") , header.axes.t|> in_units_of(u"Myr"))
     ax.ylabel = time_axis_label
-    Label(fig[3,3, TopLeft()], "F",fontsize = subfig_label_fontsize)
+    panel_label!(fig, 3, 3, "F")
 
-    save("figs/ms/fig1.png", fig)
+    pab_save(fig, 1, 2)
+end
 
+# summary plots from CarboKitten: layout is fixed by CarboKitten, size, fonts,
+# line widths, background and panel labels are adjusted here
+function pab_summary_plot(filename, fig_no)
+    fig = summary_plot(filename)
+    resize!(fig.scene, 18cm, 18cm)
+    fig.scene.backgroundcolor[] = Makie.to_color(:white)
+    for c in fig.content
+        if c isa Legend
+            c.backgroundcolor = :white
+        end
+        if c isa Axis3
+            c.yticks = WilkinsonTicks(2)
+            c.zticks = WilkinsonTicks(3)
+        end
+        # rasterize meshes, heatmaps and surfaces (keeps PDF small, text and lines stay vector)
+        if c isa Axis || c isa Axis3
+            for p in c.scene.plots
+                if p isa Union{Makie.Mesh, Makie.Heatmap, Makie.Surface, Makie.Image}
+                    p.rasterize = raster_ppu
+                end
+            end
+        end
+    end
+    # panels as placed by CarboKitten.summary_plot
+    panel_label!(fig, 1:2, 1:2, "A")
+    has_volume = !isempty(contents(fig[1, 3]))
+    labels = has_volume ? ["B", "C", "D", "E", "F"] : ["B", "C", "D", "E"]
+    i = 1
+    if has_volume
+        panel_label!(fig, 1, 3, labels[i]); i += 1
+    end
+    panel_label!(fig, 2, 3, labels[i]); i += 1
+    panel_label!(fig, 4, 1, labels[i]); i += 1
+    panel_label!(fig, 4, 2, labels[i]); i += 1
+    panel_label!(fig, 4, 3, labels[i])
+    pab_save(fig, fig_no, 2; dir = "figs/sm")
+end
+
+plot_sfig1() = pab_summary_plot("data/$(TAG1)_prerun.h5", "S1")
+plot_sfig2() = pab_summary_plot("data/$(TAG2)_prerun.h5", "S2")
+plot_sfig20() = pab_summary_plot("data/platform_to_ramp.h5", "S20")
+plot_sfig21() = pab_summary_plot("data/ramp_to_platform.h5", "S21")
 
 end
 
-function plot_sfig1()
-    fig = summary_plot("data/$(TAG1)_prerun.h5")
-    save("figs/sm/sfig1_$(TAG1)_prerun_summary.png", fig)
+Plot.with_theme(Plot.pab_theme) do
+    Plot.plot_fig1()
+
+    Plot.plot_sfig1()
+    Plot.plot_sfig2()
+    Plot.plot_sfig3()
+    Plot.plot_sfig4()
+    Plot.plot_sfig20()
+    Plot.plot_sfig21()
 end
-
-function plot_sfig2()
-    fig = summary_plot("data/$(TAG2)_prerun.h5")
-    save("figs/sm/sfig2_$(TAG2)_prerun_summary.png", fig)  
-end
-
-function plot_sfig20()
-    fig = summary_plot("data/platform_to_ramp.h5")    
-    save("figs/sm/sfig20_platform_to_ramp.png", fig) 
-end
-
-function plot_sfig21()
-    fig = summary_plot("data/ramp_to_platform.h5")
-    save("figs/sm/sfig21_ramp_to_platform.png", fig)
-end
-
-end
-
-Plot.plot_fig1()
-
-Plot.plot_sfig1()
-Plot.plot_sfig2()
-Plot.plot_sfig3()
-Plot.plot_sfig4()
-Plot.plot_sfig20()
-Plot.plot_sfig21()
