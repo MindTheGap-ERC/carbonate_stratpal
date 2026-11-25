@@ -882,37 +882,78 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
          y = "Sampling probability",
          colour = "Organism")
   
-  # Panels B and C: sampling probability vs stratigraphic height
-  sampling_prob_vs_h = function(case, pos){
-    idx = which(distances == pos)
-    adm = adm_comb[[case]][[idx]]
-    wd_loc = wd_comb[[case]][[idx]]
-    wd_fun = approxfun(x = wd_loc$t, y = wd_loc$wd, rule = 2)
-    h_sampled = seq(from = 0.5 * h_res, to = admtools::max_height(adm), by = h_res)
-    wd_at_h = h_sampled |> strat_to_time(adm) |> wd_fun()
-    df_h = bind_rows(lapply(names(niche_list), function(n)
-      data.frame(h = h_sampled,
-                 sampling_prob = niche_list[[n]](wd_at_h),
-                 name = factor(n, levels = names(niche_list)))))
-    ggplot(df_h, aes(x = sampling_prob, y = h, colour = name)) +
-      geom_path() + # path keeps the order along height
-      scale_x_continuous(limits = c(0, 1),
-                         breaks = c(0, 0.5, 1),
-                         labels = c("0", "0.5", "1")) +
-      labs(x = "Sampling prob.",
-           y = "Height [m]",
-           colour = "Organism",
-           title = paste0(case_labels[[case]], "\n", pos, " km"))
+  # Panels B and C: sampling probability vs stratigraphic height. Sections are
+  # plotted side by side in one panel (as in Figure 4). Each section occupies
+  # [offset, offset + sec_width], where the sampling probability is mapped on
+  # linear scale
+  pos = positions_examined
+  sec_width = 0.75
+  offsets = seq_along(pos) - 1
+  # probability 1 is placed at 70 % of the section width, leaving room for the
+  # systems tract labels at the right edge
+  p_top = 1 / 0.7
+  to_panel = function(p, offset) offset + sec_width * p / p_top
+  tick_vals = c(0, 0.5, 1)
+  tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
+  tick_labs = rep(c("0", "0.5", "1"), length(offsets))
+  df_sec = data.frame(ymin = offsets, ymax = offsets + sec_width)
+  
+  get_sampling_prob = function(case){
+    bind_rows(lapply(seq_along(pos), function(i){
+      idx = which(distances == pos[i])
+      adm = adm_comb[[case]][[idx]]
+      wd_loc = wd_comb[[case]][[idx]]
+      wd_fun = approxfun(x = wd_loc$t, y = wd_loc$wd, rule = 2)
+      h_sampled = seq(from = 0.5 * h_res, to = admtools::max_height(adm), by = h_res)
+      wd_at_h = h_sampled |> strat_to_time(adm) |> wd_fun()
+      bind_rows(lapply(names(niche_list), function(n)
+        data.frame(height = h_sampled,
+                   x_plot = to_panel(niche_list[[n]](wd_at_h), offsets[i]),
+                   section = pos[i],
+                   name = factor(n, levels = names(niche_list)))))
+    }))
   }
-  make_row = function(case){
-    plots = lapply(positions_examined, function(pos) sampling_prob_vs_h(case, pos))
-    ggarrange(plotlist = plots, ncol = length(plots), nrow = 1, legend = "none")
+  
+  plot_system = function(case){
+    get_sampling_prob(case) |>
+      ggplot(aes(x = height, y = x_plot, colour = name,
+                 group = interaction(name, section))) +
+      geom_rect(data = df_sec,
+                aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
+                inherit.aes = FALSE,
+                fill = "grey92") +
+      geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
+                aes(x = height, y = x_plot, group = boundary),
+                inherit.aes = FALSE,
+                color = "grey40",
+                linewidth = 0.3) +
+      geom_line() +
+      geom_text(data = get_st_labels(case, pos, offsets, sec_width),
+                aes(x = height, y = x_plot, label = label),
+                inherit.aes = FALSE,
+                hjust = 1.1,
+                size = st_text_size) +
+      coord_flip() +
+      scale_y_continuous(breaks = tick_pos,
+                         labels = tick_labs,
+                         limits = c(-0.05, max(offsets) + sec_width + 0.05),
+                         expand = c(0, 0),
+                         sec.axis = dup_axis(breaks = offsets + sec_width / 2,
+                                             labels = paste(pos, "km"),
+                                             name = "Distance from Shore")) +
+      labs(y = "Sampling Probability [-]",
+           x = "Stratigraphic Height [m]",
+           colour = "Organism",
+           title = case_labels[[case]]) +
+      theme(legend.position = "none",
+            panel.grid = element_blank(),
+            panel.background = element_rect(fill = "white"))
   }
   
   leg = get_legend(p_wd + theme(legend.position = "bottom"))
   row1 = ggarrange(NULL, p_wd, NULL, nrow = 1, widths = c(1, 3, 1), legend = "none")
-  row2 = make_row("pl")
-  row3 = make_row("ra")
+  row2 = plot_system("pl")
+  row3 = plot_system("ra")
   p = ggarrange(row1, row2, row3,
                 ncol = 1,
                 nrow = 3,
@@ -931,7 +972,7 @@ plot_fig11 = function(){
   ggsave(filename = "figs/ms/fig11_sampling_prob.png",
          plot = plot_sampling_prob(niche_list = niche_list),
          width = width_2_col_cm,
-         height = width_2_col_cm,
+         height = 24,
          units = "cm",
          bg = "white")
 }
