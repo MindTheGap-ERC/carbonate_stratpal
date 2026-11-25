@@ -217,10 +217,9 @@ plot_condensation_ratio = function(pos){
       t1 = strat_to_time(h, adm) |> diff()
       t2 = strat_to_time(h, adm_2) |> diff()
       cond_ratio = t1/t2
-      proportion_height = ((h[1:(length(h)-1)] +  h[2:length(h)])/2) - admtools::min_height(adm)
-      proportion_height = proportion_height/(admtools::max_height(adm)- admtools::min_height(adm))
+      height = (h[1:(length(h)-1)] +  h[2:length(h)])/2
       df2 = data.frame(cond_ratio = cond_ratio,
-                       proportion_height = proportion_height,
+                       height = height,
                        distance = rep(distances_km[i], length(cond_ratio)),
                        system = rep(case, length(cond_ratio)))
       df = rbind(df, df2)
@@ -228,42 +227,99 @@ plot_condensation_ratio = function(pos){
   }
   df$distance = factor(df$distance, levels = distances_km)
   df$system = factor(df$system)
-  
-  y_lim = range(df$cond_ratio)
-  y_lim[1] = 0.95 * y_lim[1]
-  y_lim[2] = 1.1 * y_lim[2]
-  title_ramp = "Ramp"
-  title_platform = "Platform"
-  y_label = "Condensation Ratio [-]"
-  x_label = "Relative Height [-]"
-  legend_label = "Distance from Shore"
-  p1 = df |> 
-    filter(system == "pl") |>
-    ggplot(aes(x = proportion_height, y = cond_ratio, color = distance)) +
-    geom_step(direction = "mid") +
-    geom_hline(yintercept = 1, linetype = "dashed") +
-    coord_flip() +
-    scale_y_log10(limits = y_lim) +
-    labs(y = y_label,
-         x = x_label,
-         title = title_platform,
-         color = legend_label) +
-    scale_color_hue()
-  
-  p2 = df |> 
-    filter(system == "ra") |>
-    ggplot(aes(x = proportion_height, y = cond_ratio, color = distance)) +
-    geom_step(direction = "mid") +
-    geom_hline(yintercept = 1, linetype = "dashed") +
-    coord_flip() +
-    scale_y_log10(limits = y_lim) +
-    labs(y = y_label,
-         x = x_label,
-         title = title_ramp,
-         color = legend_label) +
-    scale_color_hue()
-  
-  p3 = ggpubr::ggarrange(p1, p2,  nrow = 1, ncol = 2, common.legend = TRUE, legend = "bottom", labels = LETTERS[1:2])
+
+  # sections are plotted side by side in one panel. Each section occupies
+  # [offset, offset + sec_width] on the horizontal axis, where the condensation
+  # ratio is mapped on log scale. Offsets are 0, 1, 2, ... (one per section)
+  sec_width = 0.75
+  r_lim = range(df$cond_ratio)
+  r_lim[1] = 0.95 * r_lim[1]
+  r_lim[2] = 1.1 * r_lim[2]
+  to_panel = function(r, offset){
+    offset + sec_width * (log10(r) - log10(r_lim[1])) / diff(log10(r_lim))
+  }
+  offsets = seq_along(pos) - 1
+  df$x_plot = to_panel(df$cond_ratio, as.integer(df$distance) - 1)
+
+  # per section axis ticks for the condensation ratio
+  tick_vals = scales::breaks_log(n = 6)(r_lim)
+  tick_vals = tick_vals[tick_vals >= r_lim[1] & tick_vals <= r_lim[2]]
+  # section backgrounds
+  df_sec = data.frame(ymin = offsets, ymax = offsets + sec_width)
+  tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
+  tick_labs = rep(as.character(tick_vals), length(offsets))
+
+  # correlation lines: systems tract boundaries, connected between sections
+  get_corr_lines = function(case){
+    names = c("height", "x_plot", "boundary")
+    df_corr = data.frame(matrix(nrow = 0, ncol = length(names)))
+    names(df_corr) = names
+    for (i in seq_along(pos)){
+      adm = adm_comb[[case]][[which(pos[i] == distances)]]
+      h_b = time_to_strat(st_sep_time, adm, destructive = FALSE)
+      df_corr = rbind(df_corr,
+                      data.frame(height = rep(h_b, 2),
+                                 x_plot = rep(offsets[i] + c(0, sec_width), each = length(h_b)),
+                                 boundary = rep(seq_along(h_b), 2)))
+    }
+    df_corr = df_corr[order(df_corr$boundary, df_corr$x_plot), ]
+    return(df_corr)
+  }
+
+  # systems tract labels, each placed in the section where that systems tract
+  # is thickest (best readable)
+  get_st_labels = function(case){
+    h_mat = sapply(pos, function(p){
+      adm = adm_comb[[case]][[which(p == distances)]]
+      time_to_strat(c(0, st_sep_time, 4), adm, destructive = FALSE)
+    }) # rows: boundaries, columns: sections
+    thickness = apply(h_mat, 2, diff) # rows: systems tracts, columns: sections
+    i = apply(thickness, 1, which.max)
+    mid = 0.5 * (head(h_mat, -1) + tail(h_mat, -1))
+    data.frame(height = mid[cbind(seq_along(i), i)],
+               x_plot = offsets[i] + sec_width,
+               label = st_labels_en)
+  }
+
+  plot_system = function(case, title){
+    df |>
+      filter(system == case) |>
+      ggplot(aes(x = height, y = x_plot, color = distance)) +
+      geom_rect(data = df_sec,
+                aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
+                inherit.aes = FALSE,
+                fill = "grey92") +
+      geom_path(data = get_corr_lines(case),
+                aes(x = height, y = x_plot, group = boundary),
+                inherit.aes = FALSE,
+                color = "grey40",
+                linewidth = 0.3) +
+      geom_hline(yintercept = to_panel(1, offsets), linetype = "dashed") +
+      geom_step(direction = "mid") +
+      geom_text(data = get_st_labels(case),
+                aes(x = height, y = x_plot, label = label),
+                inherit.aes = FALSE,
+                hjust = 1.1,
+                size = st_text_size) +
+      coord_flip() +
+      scale_y_continuous(breaks = tick_pos,
+                         labels = tick_labs,
+                         limits = c(-0.05, max(offsets) + sec_width + 0.05),
+                         expand = c(0, 0),
+                         sec.axis = dup_axis(breaks = offsets + sec_width / 2,
+                                             labels = distances_km,
+                                             name = "Distance from Shore")) +
+      labs(y = "Condensation Ratio [-]",
+           x = "Stratigraphic Height [m]",
+           title = title) +
+      theme(legend.position = "none",
+            panel.grid = element_blank(),
+            panel.background = element_rect(fill = "white"))
+  }
+
+  p1 = plot_system("pl", "Platform")
+  p2 = plot_system("ra", "Ramp")
+  p3 = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2])
   return(p3)
 }
 
@@ -272,7 +328,7 @@ plot_fig4 = function(){
   ggsave("figs/ms/fig4.png",
          plot = p,
          width = width_2_col_cm,
-         height = 10,
+         height = 16,
          units = "cm",
          bg = "white")
 }
