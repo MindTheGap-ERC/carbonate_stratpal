@@ -592,7 +592,7 @@ plot_fig7 = function(seed){
 }
 plot_fig7(seed = seed_main + 6)
 
-#### Figure 8 and Figure 9: Spatial correlation of extinction scenarios ####
+#### Figure 8: Spatial correlation of extinction scenarios ####
 plot_spat_corr_ext = function(rate, 
                               case, 
                               ext_sce,
@@ -710,37 +710,25 @@ plot_spat_corr_ext = function(rate,
 plot_fig8 = function(seed){
   set.seed(seed)
   rate = 10
-  p = plot_spat_corr_ext(rate = rate,
-                         case = "pl",
-                         ext_sce = "LST",
-                         pos = positions_examined[2:5])
-  p = p + labs(title = "Platform")
+  p1 = plot_spat_corr_ext(rate = rate,
+                          case = "pl",
+                          ext_sce = "LST",
+                          pos = positions_examined) +
+    labs(title = "Platform")
+  p2 = plot_spat_corr_ext(rate = rate,
+                          case = "ra",
+                          ext_sce = "LST",
+                          pos = positions_examined) +
+    labs(title = "Ramp")
+  p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2])
   ggsave(filename = "figs/ms/fig8.png",
          plot = p,
          width = width_2_col_cm,
-         height = 10,
+         height = 16,
          units = "cm",
          bg = "white")
 }
 plot_fig8(seed = seed_main + 7)
-
-plot_fig9 = function(seed){
-  set.seed(seed)
-  rate = 10
-  p = plot_spat_corr_ext(rate = rate, 
-                         case = "ra", 
-                         ext_sce = "LST",
-                         pos = positions_examined)
-  p = p + 
-    labs(title = "Ramp")
-  ggsave(filename = "figs/ms/fig9.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
-}
-plot_fig9(seed = seed_main + 8)
 
 #### Figure 10: Range offset ####
 plot_range_offset = function(seed){
