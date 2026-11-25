@@ -106,11 +106,11 @@ seed_supp =  732759 # for figs in supp material
 ##### Plotting constants ####
 width_2_col_cm = 18
 width_1_col_cm = 9
-st_text_size = 2.5 # text size of system tract labels (passed to geom_text)
+st_text_size = 8 / ggplot2::.pt # 8 pt text size of system tract labels (passed to geom_text)
 
 ## labels ##
 label_height_absolute = "Stratigraphic Height [m]"
 label_time_emt = "Elapsed Model Time [Myr]"
 label_wd = "Water Depth [m]"
 label_ext_rate = "Extinction Rate [#/Myr]"
-q
+q

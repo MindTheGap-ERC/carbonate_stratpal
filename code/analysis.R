@@ -10,6 +10,15 @@ library(ggridges)
 
 #### Load data ####
 source("code/load_data_and_constants.R")
+source("code/pab_figures.R")
+
+#### Figure defaults (Paleobiology guidelines) ####
+theme_set(theme_pab())
+options(ggplot2.discrete.colour = pab_discrete_colour,
+        ggplot2.discrete.fill = pab_discrete_fill,
+        ggplot2.ordinal.colour = pab_discrete_colour,
+        ggplot2.ordinal.fill = pab_discrete_fill)
+for (g in c("line", "path", "step")) update_geom_defaults(g, list(linewidth = lw_main))
 
 #### Figure 2: Age-depth models ####
 plot_age_depth_models = function(pos, plot_st = TRUE){
@@ -59,8 +68,7 @@ plot_age_depth_models = function(pos, plot_st = TRUE){
          x = x_lab_title,
          y = y_lab_title,
          col = legend_label) +
-    guides(linetype = "none") +
-    scale_color_hue()
+    guides(linetype = "none")
   
   if (plot_st){
     max_height = df |> filter(system == "ra") 
@@ -91,8 +99,7 @@ plot_age_depth_models = function(pos, plot_st = TRUE){
          x = x_lab_title,
          y = y_lab_title,
          col = legend_label) +
-    guides(linetype = "none") +
-    scale_color_hue()
+    guides(linetype = "none")
   if (plot_st){
     max_height = df |> filter(system == "pl") 
     max_height = max_height$height[!is.na(max_height$height)] |> max()
@@ -113,19 +120,15 @@ plot_age_depth_models = function(pos, plot_st = TRUE){
   p3 = ggpubr::ggarrange(p2, p1, nrow = 1, ncol = 2,
                          common.legend = TRUE,
                          legend = "bottom",
-                         labels = LETTERS[1:2])
+                         labels = LETTERS[1:2],
+                         font.label = pab_label_font)
   return(p3)
 }
 
 plot_fig2 = function(){
   p = plot_age_depth_models(pos = positions_examined,
                             plot_st = TRUE)
-  ggsave("figs/ms/fig2.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = 2, cols = 2, height = 10)
 }
 plot_fig2()
 
@@ -228,7 +231,7 @@ plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
                 aes(x = height, y = x_plot, group = boundary),
                 inherit.aes = FALSE,
                 color = "grey40",
-                linewidth = 0.3) +
+                linewidth = lw_corr) +
       geom_hline(yintercept = to_panel(0, offsets), linetype = "dashed") + # sea level
       geom_line() +
       geom_text(data = get_st_labels(case, pos, offsets, sec_width),
@@ -254,17 +257,13 @@ plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
   
   p1 = plot_system("pl", "Platform")
   p2 = plot_system("ra", "Ramp")
-  p3 = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2])
+  p3 = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2],
+                         font.label = pab_label_font)
   return(p3)
 }
 plot_fig3 = function(){
   p = plot_wd_strat_domain(pos = positions_examined)
-  ggsave("figs/ms/fig3.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 16,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = 3, cols = 2, height = 16)
 }
 plot_fig3()
 
@@ -331,7 +330,7 @@ plot_condensation_ratio = function(pos){
                 aes(x = height, y = x_plot, group = boundary),
                 inherit.aes = FALSE,
                 color = "grey40",
-                linewidth = 0.3) +
+                linewidth = lw_corr) +
       geom_hline(yintercept = to_panel(1, offsets), linetype = "dashed") +
       geom_step(direction = "mid") +
       geom_text(data = get_st_labels(case, pos, offsets, sec_width),
@@ -357,18 +356,14 @@ plot_condensation_ratio = function(pos){
 
   p1 = plot_system("pl", "Platform")
   p2 = plot_system("ra", "Ramp")
-  p3 = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2])
+  p3 = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2],
+                         font.label = pab_label_font)
   return(p3)
 }
 
 plot_fig4 = function(){
   p = plot_condensation_ratio(pos = positions_examined)
-  ggsave("figs/ms/fig4.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 16,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = 4, cols = 2, height = 16)
 }
 plot_fig4()
 
@@ -437,7 +432,8 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
                 aes(x = time,
                     y = height,
                     label = label),
-                inherit.aes = FALSE)
+                inherit.aes = FALSE,
+                size = st_text_size)
   }
   p1 = p1 +
     labs(title = title,
@@ -455,12 +451,7 @@ plot_fig6 = function(seed){
                       pos = positions_examined[3], 
                       rates = rates_used,
                       title = '')
-  ggsave(filename = "figs/ms/fig6.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = 6, cols = 2, height = 10)
 }
 plot_fig6(seed = seed_main + 5)
 
@@ -540,7 +531,7 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
                   y = Inf,
                   label = label),
               hjust = 1.1,
-              size = 3,
+              size = st_text_size,
               inherit.aes = FALSE) +
     facet_wrap(~ext_scen,
                nrow = 1,
@@ -582,13 +573,9 @@ plot_fig7 = function(seed){
                         p4,
                         ncol = 2,
                         nrow = 2,
-                        labels = LETTERS[1:4])
-  ggsave(filename = "figs/ms/fig7.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                        labels = LETTERS[1:4],
+                font.label = pab_label_font)
+  pab_save(p, fig = 7, cols = 2, height = 20)
 }
 plot_fig7(seed = seed_main + 6)
 
@@ -681,7 +668,7 @@ plot_spat_corr_ext = function(rate,
     p = p + geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
                       aes(x = height, y = x_plot, group = boundary),
                       color = "grey20",
-                      linewidth = 0.3)
+                      linewidth = lw_corr)
   }
   if (plot_txt){
     p = p + geom_text(data = get_st_labels(case, pos, offsets, sec_width),
@@ -720,13 +707,9 @@ plot_fig8 = function(seed){
                           ext_sce = "LST",
                           pos = positions_examined) +
     labs(title = "Ramp")
-  p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2])
-  ggsave(filename = "figs/ms/fig8.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 16,
-         units = "cm",
-         bg = "white")
+  p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2],
+                         font.label = pab_label_font)
+  pab_save(p, fig = 8, cols = 2, height = 16)
 }
 plot_fig8(seed = seed_main + 7)
 
@@ -826,7 +809,8 @@ plot_range_offset = function(seed){
   p = ggarrange(p1, p2, p3, p4,
                 ncol = 2,
                 nrow = 2,
-                labels = LETTERS[1:4])
+                labels = LETTERS[1:4],
+                font.label = pab_label_font)
   
   df_ro |>
     group_by(case, dist) |>
@@ -856,12 +840,7 @@ plot_range_offset = function(seed){
   return(p)
 }
 
-ggsave(filename = "figs/ms/fig10_range_offset.png",
-       plot = plot_range_offset(seed_main + 37),
-       bg = "white",
-       width =  width_2_col_cm,
-       height = width_2_col_cm,
-       units = "cm")
+pab_save(plot_range_offset(seed_main + 37), fig = 10, cols = 2, height = 18)
 
 #### Figure 11: Sampling probability vs. water depth and stratigraphic height ####
 plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2){
@@ -875,12 +854,16 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
     data.frame(wd = wds,
                sampling_prob = niche_list[[n]](wds),
                name = factor(n, levels = names(niche_list)))))
-  p_wd = ggplot(df_wd, aes(x = wd, y = sampling_prob, colour = name)) +
+  # Okabe-Ito orange / blue / reddish purple, with linetype as redundant cue
+  org_cols = okabe_ito[c(1, 5, 7)]
+  p_wd = ggplot(df_wd, aes(x = wd, y = sampling_prob, colour = name, linetype = name)) +
     geom_line() +
+    scale_colour_manual(values = org_cols) +
     scale_y_continuous(limits = c(0, 1)) +
     labs(x = "Water depth [m]",
          y = "Sampling probability",
-         colour = "Organism")
+         colour = "Organism",
+         linetype = "Organism")
   
   # Panels B and C: sampling probability vs stratigraphic height. Sections are
   # plotted side by side in one panel (as in Figure 4). Each section occupies
@@ -916,7 +899,7 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
   
   plot_system = function(case){
     get_sampling_prob(case) |>
-      ggplot(aes(x = height, y = x_plot, colour = name,
+      ggplot(aes(x = height, y = x_plot, colour = name, linetype = name,
                  group = interaction(name, section))) +
       geom_rect(data = df_sec,
                 aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
@@ -926,8 +909,9 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
                 aes(x = height, y = x_plot, group = boundary),
                 inherit.aes = FALSE,
                 color = "grey40",
-                linewidth = 0.3) +
+                linewidth = lw_corr) +
       geom_line() +
+      scale_colour_manual(values = org_cols) +
       geom_text(data = get_st_labels(case, pos, offsets, sec_width),
                 aes(x = height, y = x_plot, label = label),
                 inherit.aes = FALSE,
@@ -959,6 +943,7 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
                 nrow = 3,
                 heights = c(1, 1.2, 1.2),
                 labels = c("A", "B", "C"),
+                font.label = pab_label_font,
                 common.legend = TRUE,
                 legend.grob = leg,
                 legend = "bottom")
@@ -969,12 +954,7 @@ plot_fig11 = function(){
   niche_list = list("Stenotopic" = snd_niche(opt = 3, tol = 10, cutoff_val = 0),
                     "Mesotopic" = snd_niche(opt = 20, tol = 20, cutoff_val = 0),
                     "Eurytopic" = snd_niche(opt = 50, tol = 40, cutoff_val = 0))
-  ggsave(filename = "figs/ms/fig11_sampling_prob.png",
-         plot = plot_sampling_prob(niche_list = niche_list),
-         width = width_2_col_cm,
-         height = 24,
-         units = "cm",
-         bg = "white")
+  pab_save(plot_sampling_prob(niche_list = niche_list), fig = 11, cols = 2, height = 24)
 }
 plot_fig11()
 
@@ -1024,8 +1004,7 @@ plot_sed_rate = function(pos = positions_examined,
          y = "Sedimentation Rate [m/Myr]",
          title = "Platform",
          color = "Distance from Shore") +
-    ylim(ext_factor * ylim) + 
-    scale_color_hue()
+    ylim(ext_factor * ylim)
   
   if (plot_st){
     max_sed = max(ylim)
@@ -1053,8 +1032,7 @@ plot_sed_rate = function(pos = positions_examined,
          y = "Sedimentation rate [m/Myr]",
          title = "Ramp",
          color = "Distance") +
-    ylim(ext_factor * ylim) +
-    scale_color_hue()
+    ylim(ext_factor * ylim)
   if (plot_st){
     max_sed = max(ylim)
     df_text = data.frame(time = 0.5* (head(st_sep_time_mod, -1) + tail(st_sep_time_mod, -1)),
@@ -1079,19 +1057,14 @@ plot_sed_rate = function(pos = positions_examined,
                  ncol = 2,
                  common.legend = TRUE,
                  legend = "bottom",
-                 labels = LETTERS[1:2])
+                 labels = LETTERS[1:2], font.label = pab_label_font)
   return(p3)
   
 }
 
 plot_sfig5 = function(){
   p = plot_sed_rate()
-  ggsave(filename = "figs/sm/sfig5_sedrate.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S5", cols = 2, height = 10, dir = "figs/sm")
 }
 
 plot_sfig5()
@@ -1116,7 +1089,7 @@ plot_completeness = function(){
   
   p = df |>
     ggplot(aes(x = dist, y = comp, color = case)) + 
-    geom_line(linewidth = 3) +
+    geom_line() +
     ylim(c(0,100)) +
     labs(x = "Distance from Shore [km]",
          y = "Completeness [%]",
@@ -1129,12 +1102,7 @@ plot_completeness = function(){
 
 plot_sfig6 = function(){
   p = plot_completeness()
-  ggsave(filename = "figs/sm/sfig6_completeness.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S6", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig6()
 
@@ -1165,15 +1133,12 @@ plot_hiat_duration = function(pos){
     filter(case == "pl") |>
     ggplot(aes(x = hiat_duration, y = dist, fill = dist)) +
     geom_density_ridges(stat = "density_ridges", bandwidth = 0.08, scale = 1) +
-    theme_ridges()+
     geom_vline(xintercept = dur_highlighted,
                linetype = "dashed") +
     scale_x_log10() +
     ggtitle("Platform") + 
-    theme_classic()+
     labs(x = "Hiatus Duration [Myr]",
          y = "Distance from Shore [km]")+
-    scale_color_hue() +
     theme(legend.position = "none")
   
   p2 = df |> 
@@ -1182,32 +1147,24 @@ plot_hiat_duration = function(pos){
     geom_density_ridges(stat = "density_ridges",
                         bandwidth = 0.08, 
                         scale = 1) +
-    theme_ridges()+
     geom_vline(xintercept = dur_highlighted,
                linetype = "dashed") +
     scale_x_log10() +
     ggtitle("Ramp") + 
-    theme_classic()+
     labs(x = "Hiatus Duration [Myr]",
-         y = "Distance from Shore [km]") + 
-    scale_color_hue() +
+         y = "Distance from Shore [km]") +
     theme(legend.position = "none")
   p3 = ggpubr::ggarrange(p1,
                          p2, 
                          nrow = 1,
                          ncol = 2,
-                         labels = LETTERS[1:2])
+                         labels = LETTERS[1:2], font.label = pab_label_font)
   return(p3)
 }
 
 plot_sfig7 = function(){
   p = plot_hiat_duration(pos = positions_examined)
-  ggsave("figs/sm/sfig7_hiatus_duration.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S7", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig7()
 
@@ -1229,7 +1186,7 @@ plot_no_of_hiat = function(){
   
   p = df |>
     ggplot(aes(x = dist, y = n, color = case)) +
-    geom_line(linewidth = 3) +
+    geom_line() +
     labs(title = "Number of Hiatuses",
          y = "Number of Hiatuses",
          x = "Distance from Shore [km]",
@@ -1241,12 +1198,7 @@ plot_no_of_hiat = function(){
 
 plot_sfig8 = function(){
   p = plot_no_of_hiat()
-  ggsave("figs/sm/sfig8_no_of_hiatuses.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S8", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig8()
 
@@ -1270,7 +1222,7 @@ plot_accumulated_sediment = function(){
   
   p = df |>
     ggplot(aes(x = dist, y = th, color = case)) +
-    geom_line(linewidth = 3) +
+    geom_line() +
     labs(title = "Section Thickness",
          y = "Section Thickness [m]",
          x = "Distance from Shore [km]",
@@ -1284,12 +1236,7 @@ plot_accumulated_sediment = function(){
 
 plot_sfig9 = function(){
   p = plot_accumulated_sediment()
-  ggsave("figs/sm/sfig9_section_thickness.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S9", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig9()
 
@@ -1331,7 +1278,7 @@ plot_gap_statistics = function(){
                  values_to = "value") |>
     filter(case == "ra") |>
     ggplot(aes(x = dist, y = value, color = measure)) +
-    geom_line(linewidth = 2) +
+    geom_line() +
     labs(x = "Distance from Shore [km]",
          y = "Value [Myr]",
          title = "Ramp",
@@ -1344,7 +1291,7 @@ plot_gap_statistics = function(){
                  values_to = "value") |>
     filter(case == "pl") |>
     ggplot(aes(x = dist, y = value, color = measure)) +
-    geom_line(linewidth = 2)  +
+    geom_line()  +
     labs(x = "Distance from Shore [km]",
          y = "Value [Myr]",
          title = "Platform",
@@ -1355,7 +1302,7 @@ plot_gap_statistics = function(){
                          p1, 
                          ncol = 2,
                          nrow = 1, 
-                         labels = LETTERS[1:2],
+                         labels = LETTERS[1:2], font.label = pab_label_font,
                          common.legend = TRUE,
                          legend = "bottom")
   return(p3)
@@ -1363,12 +1310,7 @@ plot_gap_statistics = function(){
 
 plot_sfig10 = function(){
   p = plot_gap_statistics()
-  ggsave(filename = "figs/sm/sfig10_gap_statistics.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S10", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig10()
 
@@ -1416,8 +1358,7 @@ plot_prop_time_vs_height = function(pos){
                  xend = 1,
                  yend = 1,
                  color = "black",
-                 linetype = "dashed") +
-    scale_color_hue()
+                 linetype = "dashed")
   p2 = df |>
     filter(system == "ra" ) |>
     ggplot(aes(x = prop_time, y = prop_height, color = dist)) +
@@ -1431,19 +1372,13 @@ plot_prop_time_vs_height = function(pos){
                  xend = 1,
                  yend = 1,
                  color = "black",
-                 linetype = "dashed") +
-    scale_color_hue()
-  p3 = ggpubr::ggarrange(p1, p2,  nrow = 1, ncol = 2, common.legend = TRUE, legend = "bottom", labels = LETTERS[1:2])
+                 linetype = "dashed")
+  p3 = ggpubr::ggarrange(p1, p2,  nrow = 1, ncol = 2, common.legend = TRUE, legend = "bottom", labels = LETTERS[1:2], font.label = pab_label_font)
 }
 
 plot_sfig11 = function(){
   p = plot_prop_time_vs_height(pos = positions_examined)
-  ggsave("figs/sm/sfig11_prop_time_vs_height.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S11", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig11()
 
@@ -1484,8 +1419,7 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
     labs(title = title_ramp,
          x = x_lab_title,
          y = y_lab_title,
-         col = legend_label) +
-    scale_color_hue()
+         col = legend_label)
   if (plot_st){
     max_wd = df_wd |> filter(tag == "ra") |> summarise(m = max(wd)) |> as.numeric()
     df_text = data.frame(time = 0.5* (head(st_sep_time_mod, -1) + tail(st_sep_time_mod, -1)),
@@ -1511,8 +1445,7 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
     labs(title = title_platform,
          x = x_lab_title,
          y = y_lab_title,
-         col = legend_label) +
-    scale_color_hue()
+         col = legend_label)
   if (plot_st){
     max_wd = df_wd |> filter(tag == "pl") |> summarise(m = max(wd)) |> as.numeric()
     
@@ -1532,18 +1465,13 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
                 inherit.aes = FALSE,
                 size = st_text_size)
   }
-  p3 = ggpubr::ggarrange(p2, p1, ncol = 2, nrow = 1, labels = LETTERS[1:2], legend = "bottom", common.legend = TRUE)
+  p3 = ggpubr::ggarrange(p2, p1, ncol = 2, nrow = 1, labels = LETTERS[1:2], font.label = pab_label_font, legend = "bottom", common.legend = TRUE)
   return(p3)
 }
 
 plot_sfig12 = function(){
   p = plot_wd_time_domain(pos = positions_examined)
-  ggsave(filename = "figs/sm/sfig12_wd_time_domain.png", 
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
+  pab_save(p, fig = "S12", cols = 2, height = 10, dir = "figs/sm")
 }
 plot_sfig12()
 
@@ -1579,7 +1507,7 @@ plot_sfig13_extinction_scenarios_time = function(){
     p = df |>
       filter(ext_scen == case) |>
       ggplot(aes(x = t, y = rate, color = ext_scen)) +
-      geom_line(linewidth = 2) +
+      geom_line() +
       labs(x = label_time_emt,
            y = label_ext_rate,
            title = titles[case]) +
@@ -1598,13 +1526,8 @@ plot_sfig13_extinction_scenarios_time = function(){
   p = ggarrange(plotlist = plot_list,
                 nrow = 3,
                 ncol = 2,
-                labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig13_ext_rates_time.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S13", cols = 2, height = 20, dir = "figs/sm")
 }
 plot_sfig13_extinction_scenarios_time()
 
@@ -1626,13 +1549,8 @@ plot_sfig14 = function(seed){
                                    title = paste("Platform,", pos[i], "km from Shore"))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
-                 labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig14_lo_in_platform.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                 labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S14", cols = 2, height = 20, dir = "figs/sm")
 }
 plot_sfig14(seed = seed_supp + 13)
 
@@ -1650,13 +1568,8 @@ plot_sfig15= function(seed){
                                    title = paste("Ramp,", pos[i],"km from Shore"))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
-                 labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig15_lo_in_ramp.png", 
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                 labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S15", cols = 2, height = 20, dir = "figs/sm")
 }
 plot_sfig15(seed = seed_supp + 14)
 
@@ -1677,13 +1590,8 @@ plot_sfig16 = function(seed){
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
-                labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig16_ext_scen_platform.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S16", cols = 2, height = 20, dir = "figs/sm")
 }
 plot_sfig16(seed = seed_supp + 15)
 
@@ -1703,13 +1611,8 @@ plot_sfig17 = function(seed){
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
-                labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig17_ext_scen_ramp.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S17", cols = 2, height = 20, dir = "figs/sm")
 }
 
 plot_sfig17(seed = seed_supp + 16)
@@ -1738,13 +1641,8 @@ plot_sfig18 = function(seed){
   p = ggarrange(plotlist = plot_list,
                 ncol = 2,
                 nrow = 3,
-                labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig18_spat_corr_platform.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S18", cols = 2, height = 20, dir = "figs/sm")
   
 }
 plot_sfig18(seed = seed_supp + 17)
@@ -1771,13 +1669,8 @@ plot_sfig19 = function(seed){
   p = ggarrange(plotlist = plot_list,
                 ncol = 2,
                 nrow = 3,
-                labels = LETTERS[1:5])
-  ggsave(filename = "figs/sm/sfig19_spat_corr_ramp.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 20,
-         units = "cm",
-         bg = "white")
+                labels = LETTERS[1:5], font.label = pab_label_font)
+  pab_save(p, fig = "S19", cols = 2, height = 20, dir = "figs/sm")
   
 }
 
