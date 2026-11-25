@@ -129,75 +129,6 @@ plot_fig2 = function(){
 }
 plot_fig2()
 
-#### Figure 3: Water depth in the stratigraphic domain ####
-plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
-  # pos: distance from shore for plot
-  stopifnot(all(pos %in% distances))
-  names = c("wd", "proportion_height", "distance", "system")
-  df = data.frame(matrix(nrow = 0, ncol = length(names)))
-  names(df) = names
-  
-  distances_km  = paste(distances, "km")
-  sampling_distance_m = 1 # m
-  for (case in names(wd_comb)){
-    wd_case = wd_comb[[case]]
-    adm_case = adm_comb[[case]]
-    for (i in seq_along(distances_km)){
-      adm = adm_case[[i]]
-      wd = wd_case[[i]]
-      max_height = admtools::max_height(adm)
-      min_height = admtools::min_height(adm)
-      h = seq(min_height, max_height, by = sampling_distance_m)
-      t = strat_to_time(h, adm)
-      wds = approx(x = wd$t, y = wd$wd, xout = t)$y
-      h_prop = h/(max_height - min_height)
-      df2 = data.frame(wd = wds, proportion_height = h_prop, distance = rep(distances_km[i], length(h_prop)), system = rep(case, length(h_prop)))
-      df = rbind(df, df2)
-    }
-  }
-  
-  df$distance = factor(df$distance, levels = distances_km)
-  res_distances = pos |> paste("km")
-  title_ramp = "Ramp"
-  title_platform = "Platform"
-  wd_label = label_wd
-  height_label = "Relative Height [-]"
-  legend_title = "Distance from Shore"
-  
-  p1 = df |>
-    filter(system == "pl" & distance %in% res_distances) |>
-    ggplot(aes(y = wd, x = proportion_height, col = distance)) +
-    geom_line() +
-    coord_flip() +
-    labs(title = title_platform,
-         y = wd_label,
-         x = height_label,
-         col = legend_title) +
-    scale_color_hue()
-  p2 = df |>
-    filter(system == "ra" & distance %in% res_distances) |>
-    ggplot(aes(y = wd, x = proportion_height, col = distance)) +
-    geom_line() +
-    coord_flip() +
-    labs(title = title_ramp,
-         y = wd_label,
-         x = height_label,
-         col = legend_title) +
-    scale_color_hue()
-  p3 = ggpubr::ggarrange(p1, p2, ncol = 2, nrow = 1, labels = LETTERS[1:2], legend = "bottom", common.legend = TRUE)
-  return(p3)
-}
-plot_fig3 = function(){
-  p = plot_wd_strat_domain(pos = positions_examined)
-  ggsave("figs/ms/fig3.png",
-         plot = p,
-         width = width_2_col_cm,
-         height = 10,
-         units = "cm",
-         bg = "white")
-}
-plot_fig3()
-
 #### Helpers: sections side by side with correlation lines ####
 # Sections are plotted side by side in one panel. Section i occupies
 # [offsets[i], offsets[i] + sec_width] on the horizontal axis.
@@ -237,6 +168,105 @@ get_st_labels = function(case, pos, offsets, sec_width){
              x_plot = offsets[i] + sec_width,
              label = st_labels_en)
 }
+
+#### Figure 3: Water depth in the stratigraphic domain ####
+plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
+  # pos: distance from shore for plot
+  stopifnot(all(pos %in% distances))
+  names = c("wd", "height", "distance", "system")
+  df = data.frame(matrix(nrow = 0, ncol = length(names)))
+  names(df) = names
+  
+  distances_km  = paste(pos, "km")
+  sampling_distance_m = 1 # m
+  for (case in names(wd_comb)){
+    for (i in seq_along(pos)){
+      adm = adm_comb[[case]][[which(pos[i] == distances)]]
+      wd = wd_comb[[case]][[which(pos[i] == distances)]]
+      h = seq(admtools::min_height(adm), admtools::max_height(adm), by = sampling_distance_m)
+      t = strat_to_time(h, adm)
+      wds = approx(x = wd$t, y = wd$wd, xout = t)$y
+      df2 = data.frame(wd = wds,
+                       height = h,
+                       distance = rep(distances_km[i], length(h)),
+                       system = rep(case, length(h)))
+      df = rbind(df, df2)
+    }
+  }
+  df$distance = factor(df$distance, levels = distances_km)
+  df = df |> filter(!is.na(wd))
+  
+  # sections are plotted side by side in one panel. Each section occupies
+  # [offset, offset + sec_width] on the horizontal axis, where the water depth
+  # is mapped on linear scale. Offsets are 0, 1, 2, ... (one per section)
+  sec_width = 0.75
+  wd_lim = range(df$wd)
+  wd_lim = wd_lim + c(-0.05, 0.05) * diff(wd_lim)
+  to_panel = function(wd, offset){
+    offset + sec_width * (wd - wd_lim[1]) / diff(wd_lim)
+  }
+  offsets = seq_along(pos) - 1
+  df$x_plot = to_panel(df$wd, as.integer(df$distance) - 1)
+  
+  # per section axis ticks for the water depth
+  tick_vals = scales::breaks_pretty(n = 3)(wd_lim)
+  tick_vals = tick_vals[tick_vals >= wd_lim[1] & tick_vals <= wd_lim[2]]
+  tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
+  tick_labs = rep(as.character(tick_vals), length(offsets))
+  # section backgrounds
+  df_sec = data.frame(ymin = offsets, ymax = offsets + sec_width)
+  
+  plot_system = function(case, title){
+    df |>
+      filter(system == case) |>
+      ggplot(aes(x = height, y = x_plot, color = distance)) +
+      geom_rect(data = df_sec,
+                aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
+                inherit.aes = FALSE,
+                fill = "grey92") +
+      geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
+                aes(x = height, y = x_plot, group = boundary),
+                inherit.aes = FALSE,
+                color = "grey40",
+                linewidth = 0.3) +
+      geom_hline(yintercept = to_panel(0, offsets), linetype = "dashed") + # sea level
+      geom_line() +
+      geom_text(data = get_st_labels(case, pos, offsets, sec_width),
+                aes(x = height, y = x_plot, label = label),
+                inherit.aes = FALSE,
+                hjust = 1.1,
+                size = st_text_size) +
+      coord_flip() +
+      scale_y_continuous(breaks = tick_pos,
+                         labels = tick_labs,
+                         limits = c(-0.05, max(offsets) + sec_width + 0.05),
+                         expand = c(0, 0),
+                         sec.axis = dup_axis(breaks = offsets + sec_width / 2,
+                                             labels = distances_km,
+                                             name = "Distance from Shore")) +
+      labs(y = label_wd,
+           x = "Stratigraphic Height [m]",
+           title = title) +
+      theme(legend.position = "none",
+            panel.grid = element_blank(),
+            panel.background = element_rect(fill = "white"))
+  }
+  
+  p1 = plot_system("pl", "Platform")
+  p2 = plot_system("ra", "Ramp")
+  p3 = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2])
+  return(p3)
+}
+plot_fig3 = function(){
+  p = plot_wd_strat_domain(pos = positions_examined)
+  ggsave("figs/ms/fig3.png",
+         plot = p,
+         width = width_2_col_cm,
+         height = 16,
+         units = "cm",
+         bg = "white")
+}
+plot_fig3()
 
 #### Figure 4: condensation ratio ####
 plot_condensation_ratio = function(pos){
