@@ -57,66 +57,37 @@ plot_age_depth_models = function(pos, plot_st = TRUE){
   df$distance = factor(df$distance, levels = distances_km)
   df$system = factor(df$system)
   
-  p1 = df |>
-    filter(system == "ra") |>
-    ggplot(aes(x = time,
-               y = height, 
-               color = distance, 
-               linetype = lty)) +
-    geom_line() +
-    labs(title = title_ramp,
-         x = x_lab_title,
-         y = y_lab_title,
-         col = legend_label) +
-    guides(linetype = "none")
-  
-  if (plot_st){
-    max_height = df |> filter(system == "ra") 
-    max_height = max_height$height[!is.na(max_height$height)] |> max()
-    df_text = data.frame(time = 0.5* (head(st_sep_time_mod, -1) + tail(st_sep_time_mod, -1)),
-                         height = rep(max_height, length(st_sep_time_mod)-1),
-                         label = st_labels_en)
-    
-    p1 = p1 +  geom_vline(xintercept = head(tail(st_sep_time_mod, -1), -1),
-                          linetype = "dashed",
-                          color = "black",
-                          lwd = 0.5) +
-      geom_text(data = df_text,
-                aes(x = time,y = height,label = label),
-                inherit.aes = FALSE,
-                size = st_text_size)
-    
+  plot_system = function(case, title){
+    df_case = df |> filter(system == case)
+    p = ggplot(df_case, aes(x = time,
+                            y = height,
+                            color = distance,
+                            linetype = lty))
+    if (plot_st){
+      # systems tract boundaries first, so they are drawn behind the age-depth models
+      max_height = max(df_case$height, na.rm = TRUE)
+      df_text = data.frame(time = 0.5* (head(st_sep_time_mod, -1) + tail(st_sep_time_mod, -1)),
+                           height = rep(max_height, length(st_sep_time_mod)-1),
+                           label = st_labels_en)
+      p = p + geom_vline(xintercept = head(tail(st_sep_time_mod, -1), -1),
+                         linetype = "dashed",
+                         color = "black",
+                         lwd = 0.5) +
+        geom_text(data = df_text,
+                  aes(x = time,y = height,label = label),
+                  inherit.aes = FALSE,
+                  size = st_text_size)
+    }
+    p + geom_line() +
+      scale_colour_dist(pos) +
+      labs(title = title,
+           x = x_lab_title,
+           y = y_lab_title,
+           col = legend_label) +
+      guides(linetype = "none")
   }
-  
-  p2 = df |>
-    filter(system == "pl") |>
-    ggplot(aes(x = time, 
-               y = height, 
-               color = distance,
-               linetype = lty)) +
-    geom_line() +
-    labs(title = title_platform,
-         x = x_lab_title,
-         y = y_lab_title,
-         col = legend_label) +
-    guides(linetype = "none")
-  if (plot_st){
-    max_height = df |> filter(system == "pl") 
-    max_height = max_height$height[!is.na(max_height$height)] |> max()
-    df_text = data.frame(time = 0.5* (head(st_sep_time_mod, -1) + tail(st_sep_time_mod, -1)),
-                         height = rep(max_height, length(st_sep_time_mod)-1),
-                         label = st_labels_en)
-    
-    p2 = p2 +  geom_vline(xintercept = head(tail(st_sep_time_mod, -1), -1),
-                          linetype = "dashed",
-                          color = "black",
-                          lwd = 0.5) +
-      geom_text(data = df_text,
-                aes(x = time,y = height,label = label),
-                inherit.aes = FALSE,
-                size = st_text_size)
-    
-  }
+  p1 = plot_system("ra", title_ramp)
+  p2 = plot_system("pl", title_platform)
   p3 = ggpubr::ggarrange(p2, p1, nrow = 1, ncol = 2,
                          common.legend = TRUE,
                          legend = "bottom",
@@ -234,6 +205,7 @@ plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
                 linewidth = lw_corr) +
       geom_hline(yintercept = to_panel(0, offsets), linetype = "dashed") + # sea level
       geom_line() +
+      scale_colour_dist(pos) +
       geom_text(data = get_st_labels(case, pos, offsets, sec_width),
                 aes(x = height, y = x_plot, label = label),
                 inherit.aes = FALSE,
@@ -333,6 +305,7 @@ plot_condensation_ratio = function(pos){
                 linewidth = lw_corr) +
       geom_hline(yintercept = to_panel(1, offsets), linetype = "dashed") +
       geom_step(direction = "mid") +
+      scale_colour_dist(pos) +
       geom_text(data = get_st_labels(case, pos, offsets, sec_width),
                 aes(x = height, y = x_plot, label = label),
                 inherit.aes = FALSE,
@@ -407,41 +380,53 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
                data.frame(l_occ_h = l_occ_h,
                           rate = rep(rate, length(l_occ_h))))
   }
-  df$rate = factor(df$rate, levels = rates)
-  
+  rate_labels = ifelse(is.finite(rates), as.character(rates), "∞")
+  df$rate = factor(df$rate, levels = rates, labels = rate_labels)
+
+  # one facet per sampling rate, histogram of last occurrence heights as
+  # proportion of last occurrences per rate (same layout as Figure 7)
   p1 = df |>
-    filter( is.finite(l_occ_h)) |>
-    ggplot(aes(x = l_occ_h, y = rate, fill = rate)) +
-    geom_density_ridges(stat = "binline", binwidth = 2, scale = 1) 
-  
+    filter(is.finite(l_occ_h)) |>
+    ggplot(aes(x = l_occ_h, fill = rate)) +
+    geom_histogram(aes(y = after_stat(density * width)),
+                   breaks = seq(0, admtools::max_height(adm), length.out = 30),
+                   color = "black",
+                   linewidth = 0.2) +
+    scale_fill_manual(values = rate_col(rates), drop = FALSE)
+
   if (plot_st){
     st_sep_time_mod = c(0,st_sep_time, 4)
     st_sep_strat = time_to_strat(st_sep_time_mod, adm, destructive = FALSE)
     st_pres = !(diff(st_sep_strat) == 0)
     st_names_used = st_labels_en[st_pres]
     st_sep_strat_used = st_sep_strat[st_pres]
+    # systems tract labels, shown in the first facet only
     df_text = data.frame(time = 0.5* (head(st_sep_strat_used, -1) + tail(st_sep_strat_used, -1)),
-                         height = rep(3.5, length(st_sep_strat_used)-1),
-                         label = st_names_used)
-    
+                         label = st_names_used,
+                         rate = factor(rate_labels[1], levels = rate_labels))
+
     p1 = p1 +
       geom_vline(xintercept = st_sep_strat_used[2:(length(st_sep_strat_used)-1)],
                  linetype = "dashed",
                  color = "black") +
       geom_text(data = df_text,
                 aes(x = time,
-                    y = height,
+                    y = Inf,
                     label = label),
+                hjust = 1.1,
                 inherit.aes = FALSE,
                 size = st_text_size)
   }
   p1 = p1 +
+    facet_wrap(~rate, nrow = 1) +
+    coord_flip() +
+    scale_y_continuous(breaks = scales::breaks_pretty(n = 2)) +
     labs(title = title,
+         subtitle = legend_title,
          x = y_axis_label,
-         y = x_axis_label,
-         fill = legend_title) +
-    coord_flip() + 
-    theme(legend.position = "none")
+         y = "Proportion of Extinctions") +
+    theme(legend.position = "none",
+          plot.subtitle = element_text(hjust = 0.5, face = "italic"))
   return(p1)
 }
 
@@ -536,11 +521,12 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
     facet_wrap(~ext_scen,
                nrow = 1,
                labeller = as_labeller(scen_labels)) +
+    scale_fill_manual(values = scen_col) +
     coord_flip() +
     scale_y_continuous(breaks = scales::breaks_pretty(n = 2)) +
     labs(title = title,
          subtitle = "Extinction Scenario",
-         y = "Frequency",
+         y = "Proportion of Extinctions",
          x = "Stratigraphic Height [m]",
          fill = "Extinction Scenario") +
     theme(legend.position = "none",
@@ -554,11 +540,11 @@ plot_fig7 = function(seed){
   p1 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "pl",
-                                    title = "Platform Top")
+                                    title = "Platform Top, Proximal")
   p2 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "pl",
-                                    title = "Platform Prograding Edge")
+                                    title = "Platform Prograding Edge, Proximal")
   p3 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "ra",
@@ -685,7 +671,8 @@ plot_spat_corr_ext = function(rate,
                        sec.axis = dup_axis(breaks = offsets + sec_width / 2,
                                            labels = paste(pos, "km"),
                                            name = "Distance from Shore")) +
-    labs(y = "Frequency",
+    scale_fill_dist(pos) +
+    labs(y = "Proportion of Extinctions",
          x = "Stratigraphic Height [m]",
          fill = "Distance from Shore [km]") +
     theme(legend.position = "none",
@@ -765,6 +752,7 @@ plot_range_offset = function(seed){
     filter(case == "pl") |>
     ggplot(aes(x = dist, y = ro, fill = dist)) +
     geom_violin() +
+    scale_fill_dist(positions_examined) +
     geom_boxplot(width = 0.1,
                  outlier.shape = NA) +
     labs(title = "Platform",
@@ -776,6 +764,7 @@ plot_range_offset = function(seed){
     filter(case == "ra") |>
     ggplot(aes(x = dist, y = ro, fill = dist)) +
     geom_violin() +
+    scale_fill_dist(positions_examined) +
     geom_boxplot(width = 0.1,
                  outlier.shape = NA) +
     labs(title = "Ramp",
@@ -787,6 +776,7 @@ plot_range_offset = function(seed){
     filter(case == "pl") |>
     ggplot(aes(x = dist, y = roh, fill = dist)) +
     geom_violin() +
+    scale_fill_dist(positions_examined) +
     geom_boxplot(width = 0.1,
                  outlier.shape = NA) +
     labs(title = "Platform",
@@ -799,6 +789,7 @@ plot_range_offset = function(seed){
     filter(case == "ra") |>
     ggplot(aes(x = dist, y = roh, fill = dist)) +
     geom_violin() +
+    scale_fill_dist(positions_examined) +
     geom_boxplot(width = 0.1,
                  outlier.shape = NA) +
     labs(title = "Ramp",
@@ -854,8 +845,9 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
     data.frame(wd = wds,
                sampling_prob = niche_list[[n]](wds),
                name = factor(n, levels = names(niche_list)))))
-  # Okabe-Ito orange / blue / reddish purple, with linetype as redundant cue
-  org_cols = okabe_ito[c(1, 5, 7)]
+  # black / greys, with linetype as redundant cue (colours are reserved for
+  # distance, sampling rate and extinction scenario)
+  org_cols = org_col
   p_wd = ggplot(df_wd, aes(x = wd, y = sampling_prob, colour = name, linetype = name)) +
     geom_line() +
     scale_colour_manual(values = org_cols) +
@@ -1000,6 +992,7 @@ plot_sed_rate = function(pos = positions_examined,
     filter(case == "pl") |>
     ggplot(aes(x = t, y = s, color = pos)) +
     geom_step(direction = "mid") +
+    scale_colour_dist(pos) +
     labs(x = label_time_emt,
          y = "Sedimentation Rate [m/Myr]",
          title = "Platform",
@@ -1028,6 +1021,7 @@ plot_sed_rate = function(pos = positions_examined,
     filter(case == "ra") |>
     ggplot(aes(x = t, y = s, color = pos)) +
     geom_step(direction = "mid") +
+    scale_colour_dist(pos) +
     labs(x = label_time_emt,
          y = "Sedimentation rate [m/Myr]",
          title = "Ramp",
@@ -1095,19 +1089,13 @@ plot_completeness = function(){
          y = "Completeness [%]",
          title = "Stratigraphic Completeness",
          color = "Geometry") +
-    scale_color_discrete(labels = c("Platform", "Ramp")) +
+    scale_colour_manual(values = geom_col, labels = geom_labels) +
     theme(legend.position = c(0.1, 0.8))
   return(p)
 }
 
-plot_sfig6 = function(){
-  p = plot_completeness()
-  pab_save(p, fig = "S6", cols = 2, height = 10, dir = "figs/sm")
-}
-plot_sfig6()
-
-#### Supp Figure 7: hiatus durations ####
-plot_hiat_duration = function(pos){
+#### Supp Figure 6 (cont.): hiatus durations ####
+plot_hiat_duration = function(pos, labels = LETTERS[1:2]){
   # pos: distances from shore
   stopifnot(all(pos %in% distances))
   
@@ -1132,6 +1120,7 @@ plot_hiat_duration = function(pos){
   p1 = df |> 
     filter(case == "pl") |>
     ggplot(aes(x = hiat_duration, y = dist, fill = dist)) +
+    scale_fill_dist(pos) +
     geom_density_ridges(stat = "density_ridges", bandwidth = 0.08, scale = 1) +
     geom_vline(xintercept = dur_highlighted,
                linetype = "dashed") +
@@ -1144,6 +1133,7 @@ plot_hiat_duration = function(pos){
   p2 = df |> 
     filter(case == "ra") |>
     ggplot(aes(x = hiat_duration, y = dist, fill = dist)) +
+    scale_fill_dist(pos) +
     geom_density_ridges(stat = "density_ridges",
                         bandwidth = 0.08, 
                         scale = 1) +
@@ -1158,17 +1148,20 @@ plot_hiat_duration = function(pos){
                          p2, 
                          nrow = 1,
                          ncol = 2,
-                         labels = LETTERS[1:2], font.label = pab_label_font)
+                         labels = labels, font.label = pab_label_font)
   return(p3)
 }
 
-plot_sfig7 = function(){
-  p = plot_hiat_duration(pos = positions_examined)
-  pab_save(p, fig = "S7", cols = 2, height = 10, dir = "figs/sm")
+plot_sfig6 = function(){
+  p1 = plot_completeness()
+  p2 = plot_hiat_duration(pos = positions_examined, labels = LETTERS[2:3])
+  p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1,
+                        labels = c("A", ""), font.label = pab_label_font)
+  pab_save(p, fig = "S6", cols = 2, height = 18, dir = "figs/sm")
 }
-plot_sfig7()
+plot_sfig6()
 
-#### Supp Figure 8: Plot number of hiatuses ####
+#### Supp Figure 7: Number of hiatuses and section thickness ####
 plot_no_of_hiat = function(){
   
   names = c("dist", "case", "n")
@@ -1191,18 +1184,12 @@ plot_no_of_hiat = function(){
          y = "Number of Hiatuses",
          x = "Distance from Shore [km]",
          color = "Geometry") +
-    scale_color_discrete(labels = c("Platform", "Ramp")) +
+    scale_colour_manual(values = geom_col, labels = geom_labels) +
     theme(legend.position = c(0.1,0.8))
   return(p)
 }
 
-plot_sfig8 = function(){
-  p = plot_no_of_hiat()
-  pab_save(p, fig = "S8", cols = 2, height = 10, dir = "figs/sm")
-}
-plot_sfig8()
-
-#### Supp Figure 9: Plot section thickness ####
+#### Supp Figure 7 (cont.): Plot section thickness ####
 plot_accumulated_sediment = function(){
   subsidence_total = 80 # total subsidence in m over the 4 Myr simulated
   names = c("dist", "case", "th")
@@ -1227,21 +1214,24 @@ plot_accumulated_sediment = function(){
          y = "Section Thickness [m]",
          x = "Distance from Shore [km]",
          color = "Geometry") +
-    scale_color_discrete(labels = c("Platform", "Ramp")) +
+    scale_colour_manual(values = geom_col, labels = geom_labels) +
     theme(legend.position = c(0.1, 0.85)) +
     ylim(c(0,max(df$th))) +
     geom_hline(yintercept = subsidence_total, linetype = "dashed") 
   return(p)
 }
 
-plot_sfig9 = function(){
-  p = plot_accumulated_sediment()
-  pab_save(p, fig = "S9", cols = 2, height = 10, dir = "figs/sm")
+plot_sfig7 = function(){
+  p1 = plot_no_of_hiat() + theme(legend.position = c(0.25, 0.85))
+  p2 = plot_accumulated_sediment() + theme(legend.position = c(0.25, 0.85))
+  p = ggpubr::ggarrange(p1, p2, nrow = 1, ncol = 2,
+                        labels = LETTERS[1:2], font.label = pab_label_font)
+  pab_save(p, fig = "S7", cols = 2, height = 10, dir = "figs/sm")
 }
-plot_sfig9()
+plot_sfig7()
 
-#### Supp Figure 10: Plot gap statistics ####
-plot_gap_statistics = function(){
+#### Supp Figure 8: Gap statistics and cumulative time vs height ####
+plot_gap_statistics = function(labels = LETTERS[1:2]){
   plot_index = seq(1, length(distances), by = 5) # which indices to plot
   
   names = c("max", "quant_1", "quant_3", "median", "dist", "case")
@@ -1277,45 +1267,43 @@ plot_gap_statistics = function(){
                  names_to = "measure",
                  values_to = "value") |>
     filter(case == "ra") |>
-    ggplot(aes(x = dist, y = value, color = measure)) +
+    ggplot(aes(x = dist, y = value, color = measure, linetype = measure)) +
     geom_line() +
     labs(x = "Distance from Shore [km]",
          y = "Value [Myr]",
          title = "Ramp",
-         color = "Statistic") +
-    scale_color_discrete(labels = c("Maximum", "Median", "1st Quartile", "3rd Quartile")) +
+         color = "Statistic",
+         linetype = "Statistic") +
+    scale_colour_manual(values = stat_col, labels = stat_labels) +
+    scale_linetype_manual(values = stat_lty, labels = stat_labels) +
     theme(legend.position = c(0.9, 0.8))
   p2 = df  |>
     pivot_longer(cols = c("max", "quant_1", "quant_3", "median"),
                  names_to = "measure",
                  values_to = "value") |>
     filter(case == "pl") |>
-    ggplot(aes(x = dist, y = value, color = measure)) +
+    ggplot(aes(x = dist, y = value, color = measure, linetype = measure)) +
     geom_line()  +
     labs(x = "Distance from Shore [km]",
          y = "Value [Myr]",
          title = "Platform",
-         color = "Statistic") +
-    scale_color_discrete(labels = c("Maximum", "Median", "1st Quartile", "3rd Quartile")) +
+         color = "Statistic",
+         linetype = "Statistic") +
+    scale_colour_manual(values = stat_col, labels = stat_labels) +
+    scale_linetype_manual(values = stat_lty, labels = stat_labels) +
     theme(legend.position = c(0.9, 0.8))
   p3 = ggpubr::ggarrange(p2,
                          p1, 
                          ncol = 2,
                          nrow = 1, 
-                         labels = LETTERS[1:2], font.label = pab_label_font,
+                         labels = labels, font.label = pab_label_font,
                          common.legend = TRUE,
                          legend = "bottom")
   return(p3)
 }
 
-plot_sfig10 = function(){
-  p = plot_gap_statistics()
-  pab_save(p, fig = "S10", cols = 2, height = 10, dir = "figs/sm")
-}
-plot_sfig10()
-
-#### Supp Figure 11: Cumulative distribution of time vs height ####
-plot_prop_time_vs_height = function(pos){
+#### Supp Figure 8 (cont.): Cumulative distribution of time vs height ####
+plot_prop_time_vs_height = function(pos, labels = LETTERS[1:2]){
   stopifnot(all(pos %in% distances))
   
   x_label = "Proportion Cumulative Time [-]"
@@ -1349,6 +1337,7 @@ plot_prop_time_vs_height = function(pos){
     filter(system == "pl") |>
     ggplot(aes(x = prop_time, y = prop_height, color = dist)) +
     geom_line() +
+    scale_colour_dist(pos) +
     labs(y = y_label,
          x = x_label,
          title = title_platform,
@@ -1363,6 +1352,7 @@ plot_prop_time_vs_height = function(pos){
     filter(system == "ra" ) |>
     ggplot(aes(x = prop_time, y = prop_height, color = dist)) +
     geom_line() +
+    scale_colour_dist(pos) +
     labs(y = y_label,
          x = x_label,
          title = title_ramp,
@@ -1373,14 +1363,17 @@ plot_prop_time_vs_height = function(pos){
                  yend = 1,
                  color = "black",
                  linetype = "dashed")
-  p3 = ggpubr::ggarrange(p1, p2,  nrow = 1, ncol = 2, common.legend = TRUE, legend = "bottom", labels = LETTERS[1:2], font.label = pab_label_font)
+  p3 = ggpubr::ggarrange(p1, p2,  nrow = 1, ncol = 2, common.legend = TRUE, legend = "bottom", labels = labels, font.label = pab_label_font)
+  return(p3)
 }
 
-plot_sfig11 = function(){
-  p = plot_prop_time_vs_height(pos = positions_examined)
-  pab_save(p, fig = "S11", cols = 2, height = 10, dir = "figs/sm")
+plot_sfig8 = function(){
+  p1 = plot_gap_statistics(labels = LETTERS[1:2])
+  p2 = plot_prop_time_vs_height(pos = positions_examined, labels = LETTERS[3:4])
+  p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1)
+  pab_save(p, fig = "S8", cols = 2, height = 20, dir = "figs/sm")
 }
-plot_sfig11()
+plot_sfig8()
 
 #### Supp Figure 12: Water depths in time domain ####
 plot_wd_time_domain = function(pos, plot_st = TRUE){
@@ -1416,6 +1409,7 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
     filter(tag == "ra") |>
     ggplot( aes(x = t, y = wd, color = dist)) + 
     geom_line() +
+    scale_colour_dist(pos) +
     labs(title = title_ramp,
          x = x_lab_title,
          y = y_lab_title,
@@ -1442,6 +1436,7 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
     filter(tag == "pl") |>
     ggplot( aes(x = t, y = wd, color = dist)) + 
     geom_line() +
+    scale_colour_dist(pos) +
     labs(title = title_platform,
          x = x_lab_title,
          y = y_lab_title,
@@ -1508,6 +1503,7 @@ plot_sfig13_extinction_scenarios_time = function(){
       filter(ext_scen == case) |>
       ggplot(aes(x = t, y = rate, color = ext_scen)) +
       geom_line() +
+      scale_colour_manual(values = scen_col) +
       labs(x = label_time_emt,
            y = label_ext_rate,
            title = titles[case]) +

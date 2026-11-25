@@ -26,11 +26,51 @@ theme_pab = function(base_size = 8, base_family = "Arial") {
 }
 
 # colour-blind safe defaults (no red/green, blue/yellow contrasts carrying meaning)
-# viridis for ordered factors (distance from shore, sampling rate), cut before
-# the bright yellow end so it stays visible on light grey backgrounds
-pab_discrete_colour = function(...) scale_colour_viridis_d(end = 0.85, ...)
-pab_discrete_fill   = function(...) scale_fill_viridis_d(end = 0.85, ...)
+# viridis is reserved for distance from shore (see dist_col below), so that a
+# colour always means the same distance in every figure. All other discrete
+# variables default to Okabe-Ito
 okabe_ito = unname(palette.colors(palette = "Okabe-Ito"))[-1] # drop black
+pab_discrete_colour = function(...) scale_colour_manual(values = okabe_ito, ...)
+pab_discrete_fill   = function(...) scale_fill_manual(values = okabe_ito, ...)
+
+# fixed colour per distance from shore: viridis over all examined positions,
+# cut before the bright yellow end so it stays visible on light grey backgrounds
+# pos: distances from shore (km), must be a subset of `all`
+dist_col = function(pos, all = positions_examined) {
+  stopifnot(all(pos %in% all))
+  viridisLite::viridis(length(all), end = 0.85)[match(pos, all)]
+}
+# every variable gets its own hue family, so figures never suggest a link
+# between e.g. a sampling rate and a distance from shore:
+#   distance from shore: viridis (purple - blue - green), see dist_col
+#   sampling rate:       yellow-orange to brown (sequential, ColorBrewer YlOrBr)
+#   extinction scenario: grey for the constant (baseline) scenario, pink to
+#                        magenta for the systems tract scenarios (ColorBrewer RdPu)
+#   organism (niche):    black and greys, with linetypes as redundant cue
+# rates: sampling rates, colours ordered from low (light) to high (dark)
+rate_col = function(rates) {
+  colorRampPalette(c("#FEC44F", "#FE9929", "#EC7014",
+                     "#CC4C02", "#993404", "#662506"))(length(rates))
+}
+scen_col = c(constant = "grey60",
+             HST = "#FA9FB5",
+             RST = "#F768A1",
+             LST = "#DD3497",
+             TST = "#AE017E")
+org_col = c("black", "grey35", "grey60")
+#   geometry:            dark red (platform) and light red (ramp)
+geom_col = c(pl = "#A50F15", ra = "#FB6A4A")
+geom_labels = c(pl = "Platform", ra = "Ramp")
+#   statistics along distance: olive to khaki, linetypes as redundant cue
+#                        (quartiles share a colour, differ by linetype)
+stat_col = c(max = "#4F4F00", median = "#8F8F00", quant_1 = "#BDB76B", quant_3 = "#BDB76B")
+stat_lty = c(max = "solid", median = "solid", quant_1 = "dashed", quant_3 = "dotted")
+stat_labels = c(max = "Maximum", median = "Median", quant_1 = "1st Quartile", quant_3 = "3rd Quartile")
+
+# discrete scales for distance from shore. Factor levels must be in the order of
+# pos. drop = FALSE keeps the colours fixed when a distance is absent from the data
+scale_colour_dist = function(pos, ...) scale_colour_manual(values = dist_col(pos), drop = FALSE, ...)
+scale_fill_dist   = function(pos, ...) scale_fill_manual(values = dist_col(pos), drop = FALSE, ...)
 
 # panel labels for ggpubr::ggarrange: bold, 10 pt, sans serif, upper left
 pab_label_font = list(size = 10, face = "bold", family = "Arial")
