@@ -198,6 +198,46 @@ plot_fig3 = function(){
 }
 plot_fig3()
 
+#### Helpers: sections side by side with correlation lines ####
+# Sections are plotted side by side in one panel. Section i occupies
+# [offsets[i], offsets[i] + sec_width] on the horizontal axis.
+
+# correlation lines: systems tract boundaries, connected between sections
+get_corr_lines = function(case, pos, offsets, sec_width){
+  # case: "pl" or "ra"
+  # pos: distances from shore of the sections
+  names = c("height", "x_plot", "boundary")
+  df_corr = data.frame(matrix(nrow = 0, ncol = length(names)))
+  names(df_corr) = names
+  for (i in seq_along(pos)){
+    adm = adm_comb[[case]][[which(pos[i] == distances)]]
+    h_b = time_to_strat(st_sep_time, adm, destructive = FALSE)
+    df_corr = rbind(df_corr,
+                    data.frame(height = rep(h_b, 2),
+                               x_plot = rep(offsets[i] + c(0, sec_width), each = length(h_b)),
+                               boundary = rep(seq_along(h_b), 2)))
+  }
+  df_corr = df_corr[order(df_corr$boundary, df_corr$x_plot), ]
+  return(df_corr)
+}
+
+# systems tract labels, each placed in the section where that systems tract
+# is thickest (best readable)
+get_st_labels = function(case, pos, offsets, sec_width){
+  # case: "pl" or "ra"
+  # pos: distances from shore of the sections
+  h_mat = sapply(pos, function(p){
+    adm = adm_comb[[case]][[which(p == distances)]]
+    time_to_strat(c(0, st_sep_time, 4), adm, destructive = FALSE)
+  }) # rows: boundaries, columns: sections
+  thickness = apply(h_mat, 2, diff) # rows: systems tracts, columns: sections
+  i = apply(thickness, 1, which.max)
+  mid = 0.5 * (head(h_mat, -1) + tail(h_mat, -1))
+  data.frame(height = mid[cbind(seq_along(i), i)],
+             x_plot = offsets[i] + sec_width,
+             label = st_labels_en)
+}
+
 #### Figure 4: condensation ratio ####
 plot_condensation_ratio = function(pos){
   # pos: distance from shore
@@ -249,38 +289,6 @@ plot_condensation_ratio = function(pos){
   tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
   tick_labs = rep(as.character(tick_vals), length(offsets))
 
-  # correlation lines: systems tract boundaries, connected between sections
-  get_corr_lines = function(case){
-    names = c("height", "x_plot", "boundary")
-    df_corr = data.frame(matrix(nrow = 0, ncol = length(names)))
-    names(df_corr) = names
-    for (i in seq_along(pos)){
-      adm = adm_comb[[case]][[which(pos[i] == distances)]]
-      h_b = time_to_strat(st_sep_time, adm, destructive = FALSE)
-      df_corr = rbind(df_corr,
-                      data.frame(height = rep(h_b, 2),
-                                 x_plot = rep(offsets[i] + c(0, sec_width), each = length(h_b)),
-                                 boundary = rep(seq_along(h_b), 2)))
-    }
-    df_corr = df_corr[order(df_corr$boundary, df_corr$x_plot), ]
-    return(df_corr)
-  }
-
-  # systems tract labels, each placed in the section where that systems tract
-  # is thickest (best readable)
-  get_st_labels = function(case){
-    h_mat = sapply(pos, function(p){
-      adm = adm_comb[[case]][[which(p == distances)]]
-      time_to_strat(c(0, st_sep_time, 4), adm, destructive = FALSE)
-    }) # rows: boundaries, columns: sections
-    thickness = apply(h_mat, 2, diff) # rows: systems tracts, columns: sections
-    i = apply(thickness, 1, which.max)
-    mid = 0.5 * (head(h_mat, -1) + tail(h_mat, -1))
-    data.frame(height = mid[cbind(seq_along(i), i)],
-               x_plot = offsets[i] + sec_width,
-               label = st_labels_en)
-  }
-
   plot_system = function(case, title){
     df |>
       filter(system == case) |>
@@ -289,14 +297,14 @@ plot_condensation_ratio = function(pos){
                 aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
                 inherit.aes = FALSE,
                 fill = "grey92") +
-      geom_path(data = get_corr_lines(case),
+      geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
                 aes(x = height, y = x_plot, group = boundary),
                 inherit.aes = FALSE,
                 color = "grey40",
                 linewidth = 0.3) +
       geom_hline(yintercept = to_panel(1, offsets), linetype = "dashed") +
       geom_step(direction = "mid") +
-      geom_text(data = get_st_labels(case),
+      geom_text(data = get_st_labels(case, pos, offsets, sec_width),
                 aes(x = height, y = x_plot, label = label),
                 inherit.aes = FALSE,
                 hjust = 1.1,
@@ -598,56 +606,74 @@ plot_spat_corr_ext = function(rate,
     df = rbind(df, df2)
   }
   df$dist = factor(df$dist, levels = pos, ordered = TRUE)
-  
-  p = df   |>
-    filter(!is.na(l_occ_h))|>
-    ggplot(aes(x = l_occ_h, y = dist, group = dist, fill = dist)) +
-    geom_density_ridges(stat = "binline",
-                        bins = 40,
-                        scale = 1) +
-    scale_color_hue() +
-    theme(legend.position = "none")
+  df = df |> filter(!is.na(l_occ_h))
+
+  # histograms of last occurrence heights, frequency per section. Sections are
+  # plotted side by side, bars of section i start at offsets[i]
+  sec_width = 0.75
+  offsets = seq_along(pos) - 1
+  n_bins = 40
+  h_max = max(sapply(pos, function(p) admtools::max_height(adm_comb[[case]][[which(distances == p)]])))
+  breaks = seq(0, h_max, length.out = n_bins + 1)
+  df_hist = bind_rows(lapply(seq_along(pos), function(i){
+    h = df$l_occ_h[df$dist == pos[i]]
+    counts = hist(h, breaks = breaks, plot = FALSE)$counts
+    data.frame(h_lower = head(breaks, -1),
+               h_upper = tail(breaks, -1),
+               freq = counts / length(h),
+               offset = offsets[i],
+               dist = factor(pos[i], levels = pos, ordered = TRUE))
+  }))
+  # per section frequency axis
+  # two ticks per section: 0 and one value inside the section, so labels of
+  # neighbouring sections do not collide
+  b = scales::breaks_pretty(n = 2)(c(0, max(df_hist$freq)))
+  f_top = max(c(b, df_hist$freq))
+  tick_vals = c(0, b[length(b) - 1])
+  to_panel = function(f, offset) offset + sec_width * f / f_top
+  tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
+  tick_labs = rep(as.character(tick_vals), length(offsets))
+  df_sec = data.frame(ymin = offsets, ymax = offsets + sec_width)
+
+  p = ggplot() +
+    geom_rect(data = df_sec,
+              aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
+              fill = "grey92") +
+    geom_rect(data = df_hist |> filter(freq > 0),
+              aes(xmin = h_lower,
+                  xmax = h_upper,
+                  ymin = offset,
+                  ymax = to_panel(freq, offset),
+                  fill = dist),
+              color = "black",
+              linewidth = 0.2)
   if (plot_st){
-    # correlation lines
-    st_sep_time_mod = c(0,st_sep_time,4)
-    names = c("h", "dist", "trans")
-    df3 = data.frame(matrix(nrow = 0, ncol = length(names)))
-    names(df3) = names
-    for (dist in pos){
-      adm = adm_comb[[case]][[which(distances == dist)]]
-      df4 = data.frame(h = time_to_strat(st_sep_time_mod, adm, destructive = FALSE),
-                       dist = rep(dist, length(st_sep_time_mod)),
-                       trans = letters[1:(length(st_sep_time_mod))])
-      df3 = rbind(df3, df4)
-    }
-    df3$dist = factor(df3$dist, levels = pos, ordered = TRUE)
-    p = p + geom_path(data = df3 ,
-                      aes(x = h, y = dist, group = trans))
+    p = p + geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
+                      aes(x = height, y = x_plot, group = boundary),
+                      color = "grey20",
+                      linewidth = 0.3)
   }
   if (plot_txt){
-    names = c("pos", "labs", "name")
-    df_text = data.frame(matrix(nrow = 0, ncol = length(names)))
-    names(df_text) = names
-    st_sep = c(0,st_sep_time, 4)
-    labs = st_labels_en
-    for (plot_pos in pos){
-      pos1 = time_to_strat(st_sep, adm_comb[[case]][[which(distances == plot_pos)]], destructive = FALSE)
-      is_pres = diff(pos1) != 0
-      height =  0.5* (head(pos1, -1) + tail(pos1, -1))
-      df_text1 = data.frame(pos = height[is_pres],
-                            labs = labs[is_pres],
-                            dist = factor(rep(plot_pos, sum(is_pres))))
-      df_text = rbind(df_text, df_text1)
-      p = p + geom_text(data = df_text |> filter(dist %in% c(7.5, 12)),
-                        aes(x = pos, y = dist, label = labs),
-                        position = position_nudge(y = -  0.1),
-                        size = st_text_size)
-    }
-    p = p + coord_flip() +
-      labs(y = "Distance from Shore [km]",
-           x = "Stratigraphic Height [m]",
-           fill = "Distance from Shore [km]")
+    p = p + geom_text(data = get_st_labels(case, pos, offsets, sec_width),
+                      aes(x = height, y = x_plot, label = label),
+                      hjust = 1.1,
+                      size = st_text_size)
   }
+  p = p +
+    coord_flip() +
+    scale_y_continuous(breaks = tick_pos,
+                       labels = tick_labs,
+                       limits = c(-0.05, max(offsets) + sec_width + 0.05),
+                       expand = c(0, 0),
+                       sec.axis = dup_axis(breaks = offsets + sec_width / 2,
+                                           labels = paste(pos, "km"),
+                                           name = "Distance from Shore")) +
+    labs(y = "Frequency",
+         x = "Stratigraphic Height [m]",
+         fill = "Distance from Shore [km]") +
+    theme(legend.position = "none",
+          panel.grid = element_blank(),
+          panel.background = element_rect(fill = "white"))
   return(p)
 }
 
