@@ -460,15 +460,25 @@ plot_fig7 = function(seed){
                                     dist = positions_examined[3],
                                     case = "pl",
                                     title = "Platform Prograding Edge")
-  p3 = ggpubr::ggarrange(p1,
-                         p2,
-                         ncol = 2, 
-                         nrow =1,
-                         labels = LETTERS[1:2])
+  p3 = plot_ext_scenario_comparison(rate = rate,
+                                    dist = positions_examined[1],
+                                    case = "ra",
+                                    title = paste("Inner Ramp"))
+  p4 = plot_ext_scenario_comparison(rate = rate,
+                                    dist = positions_examined[3],
+                                    case = "ra",
+                                    title = paste("Proximal Ramp Slope"))
+  p = ggpubr::ggarrange(p1,
+                        p2,
+                        p3,
+                        p4,
+                        ncol = 2,
+                        nrow = 2,
+                        labels = LETTERS[1:4])
   ggsave(filename = "figs/ms/fig7.png",
-         plot = p3,
+         plot = p,
          width = width_2_col_cm,
-         height = 10,
+         height = 20,
          units = "cm",
          bg = "white")
 }
