@@ -157,6 +157,13 @@ scale_y_facet_tick = function(...){
                                          labels = NULL,
                                          name = NULL))
 }
+# two ticks per facet: 0 and one value well inside the facet, so tick labels of
+# neighbouring facets do not collide (same rule as the section plots)
+breaks_facet = function(lims){
+  b = scales::breaks_pretty(n = 3)(c(0, lims[2]))
+  unique(c(0, max(b[b <= 0.7 * lims[2]])))
+}
+labels_facet = function(x) format(x, drop0trailing = TRUE, trim = TRUE)
 theme_facet_tick = function(){
   theme(strip.placement = "outside")
 }
@@ -475,7 +482,7 @@ plot_fig6 = function(seed){
   p = plot_lo_by_rate(case = "pl",
                       pos = positions_examined[3], 
                       rates = rates_used,
-                      title = '')
+                      title = paste0("Platform: ", position_title("pl", positions_examined[3])))
   pab_save(p, fig = 6, cols = 2, height = 10)
 }
 plot_fig6(seed = seed_main + 5)
