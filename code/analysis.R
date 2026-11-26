@@ -126,6 +126,41 @@ get_corr_lines = function(case, pos, offsets, sec_width){
   return(df_corr)
 }
 
+# correlation of the section tops (end of model time), dotted, so it is
+# visible where each section stops
+get_top_line = function(case, pos, offsets, sec_width){
+  # case: "pl" or "ra"
+  # pos: distances from shore of the sections
+  h_top = sapply(pos, function(p){
+    adm = adm_comb[[case]][[which(p == distances)]]
+    time_to_strat(admtools::max_time(adm), adm, destructive = FALSE)
+  })
+  data.frame(height = rep(h_top, each = 2),
+             x_plot = as.vector(sapply(offsets, function(o) o + c(0, sec_width))))
+}
+geom_top_line = function(case, pos, offsets, sec_width, color = "grey40"){
+  geom_path(data = get_top_line(case, pos, offsets, sec_width),
+            aes(x = height, y = x_plot),
+            inherit.aes = FALSE,
+            color = color,
+            linewidth = lw_corr,
+            linetype = "dotted")
+}
+
+#### Helpers: facets by a categorical variable ####
+# horizontal axis of flipped facet plots with an additional tick at the top
+# centre of each panel, directly below the facet label, linking panel and
+# category
+scale_y_facet_tick = function(...){
+  scale_y_continuous(...,
+                     sec.axis = dup_axis(breaks = function(lims) mean(lims),
+                                         labels = NULL,
+                                         name = NULL))
+}
+theme_facet_tick = function(){
+  theme(strip.placement = "outside")
+}
+
 # systems tract labels, each placed in the section where that systems tract
 # is thickest (best readable)
 get_st_labels = function(case, pos, offsets, sec_width){
@@ -203,6 +238,7 @@ plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
                 inherit.aes = FALSE,
                 color = "grey40",
                 linewidth = lw_corr) +
+      geom_top_line(case, pos, offsets, sec_width) +
       geom_hline(yintercept = to_panel(0, offsets), linetype = "dashed") + # sea level
       geom_line() +
       scale_colour_dist(pos) +
@@ -303,6 +339,7 @@ plot_condensation_ratio = function(pos){
                 inherit.aes = FALSE,
                 color = "grey40",
                 linewidth = lw_corr) +
+      geom_top_line(case, pos, offsets, sec_width) +
       geom_hline(yintercept = to_panel(1, offsets), linetype = "dashed") +
       geom_step(direction = "mid") +
       scale_colour_dist(pos) +
@@ -420,13 +457,14 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
   p1 = p1 +
     facet_wrap(~rate, nrow = 1) +
     coord_flip() +
-    scale_y_continuous(breaks = scales::breaks_pretty(n = 2)) +
+    scale_y_facet_tick(breaks = scales::breaks_pretty(n = 2)) +
     labs(title = title,
          subtitle = legend_title,
          x = y_axis_label,
          y = "Proportion of Extinctions") +
     theme(legend.position = "none",
-          plot.subtitle = element_text(hjust = 0.5, face = "italic"))
+          plot.subtitle = element_text(hjust = 0.5, face = "italic")) +
+    theme_facet_tick()
   return(p1)
 }
 
@@ -523,14 +561,15 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
                labeller = as_labeller(scen_labels)) +
     scale_fill_manual(values = scen_col) +
     coord_flip() +
-    scale_y_continuous(breaks = scales::breaks_pretty(n = 2)) +
+    scale_y_facet_tick(breaks = scales::breaks_pretty(n = 2)) +
     labs(title = title,
          subtitle = "Extinction Scenario",
          y = "Proportion of Extinctions",
          x = "Stratigraphic Height [m]",
          fill = "Extinction Scenario") +
     theme(legend.position = "none",
-          plot.subtitle = element_text(hjust = 0.5, face = "italic"))
+          plot.subtitle = element_text(hjust = 0.5, face = "italic")) +
+    theme_facet_tick()
   return(p)
 }
 
@@ -654,7 +693,8 @@ plot_spat_corr_ext = function(rate,
     p = p + geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
                       aes(x = height, y = x_plot, group = boundary),
                       color = "grey20",
-                      linewidth = lw_corr)
+                      linewidth = lw_corr) +
+      geom_top_line(case, pos, offsets, sec_width, color = "grey20")
   }
   if (plot_txt){
     p = p + geom_text(data = get_st_labels(case, pos, offsets, sec_width),
@@ -902,6 +942,7 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
                 inherit.aes = FALSE,
                 color = "grey40",
                 linewidth = lw_corr) +
+      geom_top_line(case, pos, offsets, sec_width) +
       geom_line() +
       scale_colour_manual(values = org_cols) +
       geom_text(data = get_st_labels(case, pos, offsets, sec_width),
