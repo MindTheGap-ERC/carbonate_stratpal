@@ -87,6 +87,24 @@ ext_scen[["constant"]] = approxfun(x = c(0, 4), y = c(1,1), rule = 2)
 
 #### Examined positions ####
 positions_examined = c(3,7.5,10.5,12,18)
+# interpretation of the examined positions (Table 3), same order as positions_examined
+position_names = list(
+  pl = c("Platform top, proximal", "Platform top, distal",
+         "Prograding platform edge, proximal", "Prograding platform edge, distal",
+         "Distal slope"),
+  ra = c("Inner ramp", "Middle ramp", "Proximal ramp slope", "Distal ramp slope",
+         "Distal outer ramp"))
+# panel title for an examined position, e.g. "Inner ramp (3 km)"
+position_title = function(case, pos) {
+  paste0(position_names[[case]][match(pos, positions_examined)], " (", pos, " km)")
+}
+# multi-line version for narrow places (e.g. section labels), wrapped at `width` characters
+position_label_wrapped = function(case, pos, width = 20) {
+  nm = position_names[[case]][match(pos, positions_examined)]
+  paste0(sapply(nm, function(n) paste(strwrap(n, width), collapse = "
+")), "
+(", pos, " km)")
+}
 
 #### Rates of foss occ ####
 rates_used = c(2,5,10,22,46,100)

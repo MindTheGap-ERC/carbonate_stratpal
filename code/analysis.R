@@ -253,8 +253,8 @@ plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
                          limits = c(-0.05, max(offsets) + sec_width + 0.05),
                          expand = c(0, 0),
                          sec.axis = dup_axis(breaks = offsets + sec_width / 2,
-                                             labels = distances_km,
-                                             name = "Distance from Shore")) +
+                                             labels = position_label_wrapped(case, pos, width = 24),
+                                             name = NULL)) +
       labs(y = label_wd,
            x = "Stratigraphic Height [m]",
            title = title) +
@@ -354,14 +354,16 @@ plot_condensation_ratio = function(pos){
                          limits = c(-0.05, max(offsets) + sec_width + 0.05),
                          expand = c(0, 0),
                          sec.axis = dup_axis(breaks = offsets + sec_width / 2,
-                                             labels = distances_km,
-                                             name = "Distance from Shore")) +
+                                             labels = position_label_wrapped(case, pos, width = 24),
+                                             name = NULL)) +
       labs(y = "Condensation Ratio [-]",
            x = "Stratigraphic Height [m]",
            title = title) +
       theme(legend.position = "none",
             panel.grid = element_blank(),
-            panel.background = element_rect(fill = "white"))
+            panel.background = element_rect(fill = "white"),
+            # keep the y axis title clear of the tick labels
+            axis.title.y = element_text(margin = margin(r = 6)))
   }
 
   p1 = plot_system("pl", "Platform")
@@ -457,7 +459,7 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
   p1 = p1 +
     facet_wrap(~rate, nrow = 1) +
     coord_flip() +
-    scale_y_facet_tick(breaks = scales::breaks_pretty(n = 2)) +
+    scale_y_facet_tick(breaks = breaks_facet, labels = labels_facet) +
     labs(title = title,
          subtitle = legend_title,
          x = y_axis_label,
@@ -561,7 +563,7 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
                labeller = as_labeller(scen_labels)) +
     scale_fill_manual(values = scen_col) +
     coord_flip() +
-    scale_y_facet_tick(breaks = scales::breaks_pretty(n = 2)) +
+    scale_y_facet_tick(breaks = breaks_facet, labels = labels_facet) +
     labs(title = title,
          subtitle = "Extinction Scenario",
          y = "Proportion of Extinctions",
@@ -579,19 +581,19 @@ plot_fig7 = function(seed){
   p1 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "pl",
-                                    title = "Platform Top, Proximal")
+                                    title = position_title("pl", positions_examined[1]))
   p2 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "pl",
-                                    title = "Platform Prograding Edge, Proximal")
+                                    title = position_title("pl", positions_examined[3]))
   p3 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "ra",
-                                    title = paste("Inner Ramp"))
+                                    title = position_title("ra", positions_examined[1]))
   p4 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "ra",
-                                    title = paste("Proximal Ramp Slope"))
+                                    title = position_title("ra", positions_examined[3]))
   p = ggpubr::ggarrange(p1,
                         p2,
                         p3,
@@ -610,13 +612,16 @@ plot_spat_corr_ext = function(rate,
                               ext_sce,
                               pos,
                               plot_st = TRUE,
-                              plot_txt = TRUE){
+                              plot_txt = TRUE,
+                              name_loc = FALSE){
   # rate: rate of foss. occ per Myr for each taxon
   # case: simulation case
   # ext_sce: extinction scenario
   # pos: distances from shore
   # plot_st: plot systems tracts?
   # plot_txt: plot systems tracts annotations?
+  # name_loc: label sections with the location names (Table 3) instead of
+  #   only the distance (needs a full width panel)
   stopifnot(all(pos %in% distances))
   stopifnot(case %in% cases)
   stopifnot(ext_sce %in% names(ext_scen))
@@ -709,8 +714,8 @@ plot_spat_corr_ext = function(rate,
                        limits = c(-0.05, max(offsets) + sec_width + 0.05),
                        expand = c(0, 0),
                        sec.axis = dup_axis(breaks = offsets + sec_width / 2,
-                                           labels = paste(pos, "km"),
-                                           name = "Distance from Shore")) +
+                                           labels = if (name_loc) position_label_wrapped(case, pos, width = 24) else paste(pos, "km"),
+                                           name = if (name_loc) NULL else "Distance from Shore")) +
     scale_fill_dist(pos) +
     labs(y = "Proportion of Extinctions",
          x = "Stratigraphic Height [m]",
@@ -727,12 +732,14 @@ plot_fig8 = function(seed){
   p1 = plot_spat_corr_ext(rate = rate,
                           case = "pl",
                           ext_sce = "LST",
-                          pos = positions_examined) +
+                          pos = positions_examined,
+                          name_loc = TRUE) +
     labs(title = "Platform")
   p2 = plot_spat_corr_ext(rate = rate,
                           case = "ra",
                           ext_sce = "LST",
-                          pos = positions_examined) +
+                          pos = positions_examined,
+                          name_loc = TRUE) +
     labs(title = "Ramp")
   p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2],
                          font.label = pab_label_font)
@@ -786,60 +793,47 @@ plot_range_offset = function(seed){
   }
   ro_axis_label = "Temporal range offset [Myr]"
   roh_axis_label = "Stratigraphic range offset [m]"
-  dist_label = "Distance from shore [km]"
-  p1 = df_ro |>
-    mutate(dist = as.factor(dist)) |>
-    filter(case == "pl") |>
-    ggplot(aes(x = dist, y = ro, fill = dist)) +
-    geom_violin() +
-    scale_fill_dist(positions_examined) +
-    geom_boxplot(width = 0.1,
-                 outlier.shape = NA) +
-    labs(title = "Platform",
-         y = ro_axis_label,
-         x = dist_label) +
-    theme(legend.position = "none")
-  p2 = df_ro |>
-    mutate(dist = as.factor(dist)) |>
-    filter(case == "ra") |>
-    ggplot(aes(x = dist, y = ro, fill = dist)) +
-    geom_violin() +
-    scale_fill_dist(positions_examined) +
-    geom_boxplot(width = 0.1,
-                 outlier.shape = NA) +
-    labs(title = "Ramp",
-         y = ro_axis_label,
-         x = dist_label) +
-    theme(legend.position = "none")
-  p3 = df_ro |>
-    mutate(dist = as.factor(dist)) |>
-    filter(case == "pl") |>
-    ggplot(aes(x = dist, y = roh, fill = dist)) +
-    geom_violin() +
-    scale_fill_dist(positions_examined) +
-    geom_boxplot(width = 0.1,
-                 outlier.shape = NA) +
-    labs(title = "Platform",
-         y = roh_axis_label,
-         x = dist_label) +
-    ylim(0, 120) +
-    theme(legend.position = "none")
-  p4 = df_ro |>
-    mutate(dist = as.factor(dist)) |>
-    filter(case == "ra") |>
-    ggplot(aes(x = dist, y = roh, fill = dist)) +
-    geom_violin() +
-    scale_fill_dist(positions_examined) +
-    geom_boxplot(width = 0.1,
-                 outlier.shape = NA) +
-    labs(title = "Ramp",
-         y = roh_axis_label,
-         x = dist_label) +
-    ylim(0, 120) +
-    theme(legend.position = "none")
+  # violins per location, labelled with the location names (Table 3); the
+  # names are long, so the labels are set at an angle
+  loc_labels = function(case_sel){
+    # wrap the name only; the distance is kept in one piece, on the last
+    # line of the name if it fits, otherwise on a line of its own
+    width = 22
+    mapply(function(n, d){
+      l = strwrap(n, width)
+      k = length(l)
+      d = paste0("(", d, " km)")
+      if (nchar(l[k]) + 1 + nchar(d) <= width) l[k] = paste(l[k], d) else l = c(l, d)
+      paste(l, collapse = "
+")
+    }, position_names[[case_sel]], positions_examined, USE.NAMES = FALSE)
+  }
+  plot_ro = function(case_sel, var, title, y_label){
+    df_ro |>
+      mutate(dist = factor(dist, levels = positions_examined)) |>
+      filter(case == case_sel) |>
+      ggplot(aes(x = dist, y = .data[[var]], fill = dist)) +
+      geom_violin() +
+      scale_fill_dist(positions_examined) +
+      geom_boxplot(width = 0.1,
+                   outlier.shape = NA) +
+      scale_x_discrete(labels = loc_labels(case_sel)) +
+      labs(title = title,
+           y = y_label,
+           x = NULL) +
+      theme(legend.position = "none",
+            axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1),
+            # keep the y axis title clear of the tick labels
+            axis.title.y = element_text(margin = margin(r = 6)))
+  }
+  p1 = plot_ro("pl", "ro", "Platform", ro_axis_label)
+  p2 = plot_ro("ra", "ro", "Ramp", ro_axis_label)
+  p3 = plot_ro("pl", "roh", "Platform", roh_axis_label) + ylim(0, 120)
+  p4 = plot_ro("ra", "roh", "Ramp", roh_axis_label) + ylim(0, 120)
   p = ggarrange(p1, p2, p3, p4,
                 ncol = 2,
                 nrow = 2,
+                align = "hv",
                 labels = LETTERS[1:4],
                 font.label = pab_label_font)
   
@@ -956,8 +950,8 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
                          limits = c(-0.05, max(offsets) + sec_width + 0.05),
                          expand = c(0, 0),
                          sec.axis = dup_axis(breaks = offsets + sec_width / 2,
-                                             labels = paste(pos, "km"),
-                                             name = "Distance from Shore")) +
+                                             labels = position_label_wrapped(case, pos, width = 24),
+                                             name = NULL)) +
       labs(y = "Sampling Probability [-]",
            x = "Stratigraphic Height [m]",
            colour = "Organism",
@@ -1038,7 +1032,9 @@ plot_sed_rate = function(pos = positions_examined,
          y = "Sedimentation Rate [m/Myr]",
          title = "Platform",
          color = "Distance from Shore") +
-    ylim(ext_factor * ylim)
+    ylim(ext_factor * ylim) +
+    # keep the y axis title clear of the tick labels
+    theme(axis.title.y = element_text(margin = margin(r = 6)))
   
   if (plot_st){
     max_sed = max(ylim)
@@ -1067,7 +1063,9 @@ plot_sed_rate = function(pos = positions_examined,
          y = "Sedimentation rate [m/Myr]",
          title = "Ramp",
          color = "Distance") +
-    ylim(ext_factor * ylim)
+    ylim(ext_factor * ylim) +
+    # keep the y axis title clear of the tick labels
+    theme(axis.title.y = element_text(margin = margin(r = 6)))
   if (plot_st){
     max_sed = max(ylim)
     df_text = data.frame(time = 0.5* (head(st_sep_time_mod, -1) + tail(st_sep_time_mod, -1)),
@@ -1156,35 +1154,51 @@ plot_hiat_duration = function(pos, labels = LETTERS[1:2]){
       df = rbind(df, df1)
     }
   }
-  df$dist = factor(df$dist)
-  
-  p1 = df |> 
-    filter(case == "pl") |>
-    ggplot(aes(x = hiat_duration, y = dist, fill = dist)) +
-    scale_fill_dist(pos) +
-    geom_density_ridges(stat = "density_ridges", bandwidth = 0.08, scale = 1) +
-    geom_vline(xintercept = dur_highlighted,
-               linetype = "dashed") +
-    scale_x_log10() +
-    ggtitle("Platform") + 
-    labs(x = "Hiatus Duration [Myr]",
-         y = "Distance from Shore [km]")+
-    theme(legend.position = "none")
-  
-  p2 = df |> 
-    filter(case == "ra") |>
-    ggplot(aes(x = hiat_duration, y = dist, fill = dist)) +
-    scale_fill_dist(pos) +
-    geom_density_ridges(stat = "density_ridges",
-                        bandwidth = 0.08, 
-                        scale = 1) +
-    geom_vline(xintercept = dur_highlighted,
-               linetype = "dashed") +
-    scale_x_log10() +
-    ggtitle("Ramp") + 
-    labs(x = "Hiatus Duration [Myr]",
-         y = "Distance from Shore [km]") +
-    theme(legend.position = "none")
+  # most distal position on top, as in the profiles; keep all positions as rows
+  # in both panels (the ramp has no hiatuses at 18 km), so the rows line up
+  df$dist = factor(df$dist, levels = rev(pos))
+  # common log-spaced bins (10 per decade) and x range for both panels; bins
+  # are centred on powers of ten so e.g. 0.001 Myr falls in a single bin
+  bw = 0.1
+  log_range = log10(range(df$hiat_duration))
+  breaks = 10^(seq(floor(log_range[1] / bw) * bw,
+                   ceiling(log_range[2] / bw) * bw + bw, by = bw) - bw / 2)
+
+  hiat_hist = function(case_sel, title){
+    df |>
+      filter(case == case_sel) |>
+      ggplot(aes(x = hiat_duration, fill = dist)) +
+      geom_histogram(breaks = breaks, colour = "black", linewidth = lw(0.25)) +
+      geom_vline(xintercept = dur_highlighted,
+                 linetype = "dashed") +
+      scale_fill_dist(rev(pos)) +
+      scale_x_log10(limits = range(breaks), breaks = 10^(-3:0),
+                    labels = c("0.001", "0.01", "0.1", "1")) +
+      # one count axis per distance from shore, integer ticks
+      # right: distance from shore as a categorical axis, one tick per row
+      # (the row label is the facet strip next to it)
+      scale_y_continuous(breaks = function(l) unique(floor(pretty(c(0, l[2]), n = 2))),
+                         expand = expansion(mult = c(0, 0.1)),
+                         sec.axis = sec_axis(~., breaks = function(l) mean(l),
+                                             labels = NULL,
+                                             name = "Distance from Shore [km]")) +
+      facet_grid(dist ~ ., scales = "free_y", drop = FALSE) +
+      ggtitle(title) +
+      labs(x = "Hiatus Duration [Myr]",
+           y = "Number of Hiatuses") +
+      theme(legend.position = "none",
+            strip.placement = "outside",
+            strip.text.y = element_text(angle = 0, hjust = 0,
+                                        margin = margin(l = 2, r = 2)),
+            strip.switch.pad.grid = unit(0, "pt"),
+            axis.line.y.right = element_line(),
+            axis.title.y.right = element_text(margin = margin(l = 4)),
+            panel.spacing.y = unit(4, "pt"),
+            # keep the y axis title clear of the tick labels
+            axis.title.y = element_text(margin = margin(r = 6)))
+  }
+  p1 = hiat_hist("pl", "Platform")
+  p2 = hiat_hist("ra", "Ramp")
   p3 = ggpubr::ggarrange(p1,
                          p2, 
                          nrow = 1,
@@ -1313,11 +1327,14 @@ plot_gap_statistics = function(labels = LETTERS[1:2]){
     labs(x = "Distance from Shore [km]",
          y = "Value [Myr]",
          title = "Ramp",
+         subtitle = "Hiatus statistics",
          color = "Statistic",
          linetype = "Statistic") +
     scale_colour_manual(values = stat_col, labels = stat_labels) +
     scale_linetype_manual(values = stat_lty, labels = stat_labels) +
-    theme(legend.position = c(0.9, 0.8))
+    theme(legend.position = c(0.9, 0.8),
+          # space between legend entries, so labels do not run into the next key
+          legend.text = element_text(margin = margin(l = 3, r = 12)))
   p2 = df  |>
     pivot_longer(cols = c("max", "quant_1", "quant_3", "median"),
                  names_to = "measure",
@@ -1328,11 +1345,14 @@ plot_gap_statistics = function(labels = LETTERS[1:2]){
     labs(x = "Distance from Shore [km]",
          y = "Value [Myr]",
          title = "Platform",
+         subtitle = "Hiatus statistics",
          color = "Statistic",
          linetype = "Statistic") +
     scale_colour_manual(values = stat_col, labels = stat_labels) +
     scale_linetype_manual(values = stat_lty, labels = stat_labels) +
-    theme(legend.position = c(0.9, 0.8))
+    theme(legend.position = c(0.9, 0.8),
+          # space between legend entries, so labels do not run into the next key
+          legend.text = element_text(margin = margin(l = 3, r = 12)))
   p3 = ggpubr::ggarrange(p2,
                          p1, 
                          ncol = 2,
@@ -1382,13 +1402,16 @@ plot_prop_time_vs_height = function(pos, labels = LETTERS[1:2]){
     labs(y = y_label,
          x = x_label,
          title = title_platform,
+         subtitle = "Distribution of time",
          color = legend_label) + 
     geom_segment(x = 0,
                  y = 0,
                  xend = 1,
                  yend = 1,
                  color = "black",
-                 linetype = "dashed")
+                 linetype = "dashed") +
+    # keep the y axis title clear of the tick labels
+    theme(axis.title.y = element_text(margin = margin(r = 6)))
   p2 = df |>
     filter(system == "ra" ) |>
     ggplot(aes(x = prop_time, y = prop_height, color = dist)) +
@@ -1397,13 +1420,16 @@ plot_prop_time_vs_height = function(pos, labels = LETTERS[1:2]){
     labs(y = y_label,
          x = x_label,
          title = title_ramp,
+         subtitle = "Distribution of time",
          color = legend_label) + 
     geom_segment(x = 0,
                  y = 0,
                  xend = 1,
                  yend = 1,
                  color = "black",
-                 linetype = "dashed")
+                 linetype = "dashed") +
+    # keep the y axis title clear of the tick labels
+    theme(axis.title.y = element_text(margin = margin(r = 6)))
   p3 = ggpubr::ggarrange(p1, p2,  nrow = 1, ncol = 2, common.legend = TRUE, legend = "bottom", labels = labels, font.label = pab_label_font)
   return(p3)
 }
@@ -1583,7 +1609,7 @@ plot_sfig14 = function(seed){
     pl_list[[i]] = plot_lo_by_rate(case = case,
                                    pos = pos[i],
                                    rates = rates,
-                                   title = paste("Platform,", pos[i], "km from Shore"))
+                                   title = position_title(case, pos[i]))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
@@ -1602,7 +1628,7 @@ plot_sfig15= function(seed){
     pl_list[[i]] = plot_lo_by_rate(case = case,
                                    pos = pos[i],
                                    rates = rates,
-                                   title = paste("Ramp,", pos[i],"km from Shore"))
+                                   title = position_title(case, pos[i]))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
@@ -1621,9 +1647,7 @@ plot_sfig16 = function(seed){
     pl_list[[i]] = plot_ext_scenario_comparison(rate = rate,
                                                 dist = pos[i],
                                                 case = case,
-                                                title = paste("Platform",
-                                                              pos[i],
-                                                              "km from Shore"))
+                                                title = position_title(case, pos[i]))
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
@@ -1642,9 +1666,7 @@ plot_sfig17 = function(seed){
     pl_list[[i]] = plot_ext_scenario_comparison(rate = rate,
                                                 dist = pos[i],
                                                 case = case,
-                                                title = paste("Ramp",
-                                                              pos[i],
-                                                              "km from Shore"))
+                                                title = position_title(case, pos[i]))
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,

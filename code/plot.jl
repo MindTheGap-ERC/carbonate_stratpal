@@ -86,6 +86,9 @@ const water_depth_label = "Water depth [m]"
 const production_label = "Production [m/Myr]"
 const distance_label = "Distance from shore [km]"
 const depth_label = "Depth [m]"
+# depth axes count downwards from sea level, which the label already implies:
+# show tick values without the minus sign
+positive_ticks(vs) = [isinteger(v) ? string(Int(abs(v))) : string(abs(v)) for v in vs]
 
 TAG1 = "platform"
 TAG2 = "ramp"
@@ -153,7 +156,8 @@ function profile_plot!(ax::Axis, header::Header, data::DataSlice; color::Abstrac
     ylims!(ax, lower_limit + 10, nothing)
     xlims!(ax, x[1], x[end])
     ax.xlabel = "Distance from shore [km]"
-    ax.ylabel = "Depth [m]"
+    ax.ylabel = depth_label
+    ax.ytickformat = positive_ticks
 
     c = reshape(color, n_x * n_t)
     mesh!(ax, v, f; color=vcat(c, c), rasterize=raster_ppu, mesh_args...)
@@ -336,6 +340,7 @@ function sealevel_subsidence!(cell, header; x_ext = 0, ylabel = time_axis_label,
     # ticks and tick labels in the colour of the curve, like the axis labels
     ax = Axis(cell, xlabel = "Eustatic sea level [m]", xlabelcolor = sl_col,
               xticklabelcolor = sl_col, xtickcolor = sl_col,
+              bottomspinecolor = sl_col, topspinevisible = false,
               ylabel = ylabel, limits = (sl_lim, t_lim))
     lines!(ax, sl, header.axes.t |> in_units_of(u"Myr"), color = sl_col)
     subsidence = (header.axes.t .- header.axes.t[1]) .* header.subsidence_rate |> in_units_of(u"m")
@@ -345,7 +350,7 @@ function sealevel_subsidence!(cell, header; x_ext = 0, ylabel = time_axis_label,
     ax_sub = Axis(cell, xaxisposition = :top, xlabel = "Subsidence [m]",
                   xlabelcolor = sub_col, xticklabelcolor = sub_col, xtickcolor = sub_col,
                   limits = ((0, sub_max), t_lim),
-                  xticks = sub_ticks, topspinevisible = true)
+                  xticks = sub_ticks, topspinevisible = true, topspinecolor = sub_col)
     hidespines!(ax_sub, :l, :r, :b)
     hideydecorations!(ax_sub)
     lines!(ax_sub, subsidence, header.axes.t |> in_units_of(u"Myr"),
@@ -583,6 +588,7 @@ plot_fig1 = function()
         production_curve!(ax_prod1, fid["input"], max_depth=max_depth)
     end
     ax_prod1.ylabel = water_depth_label
+    ax_prod1.ytickformat = positive_ticks
     ax_prod1.xlabel = production_label
     ax_prod1.title = "Platform"
     ax_prod1.xticks = 0:200:600
@@ -594,6 +600,7 @@ plot_fig1 = function()
         production_curve!(ax_prod2, fid["input"], max_depth=max_depth)
     end
     ax_prod2.ylabel = water_depth_label
+    ax_prod2.ytickformat = positive_ticks
     ax_prod2.xlabel = production_label
     ax_prod2.title = "Ramp"
     ax_prod2.xticks = 0:200:600
