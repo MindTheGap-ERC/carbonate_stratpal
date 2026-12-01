@@ -98,6 +98,14 @@ position_names = list(
 position_title = function(case, pos) {
   paste0(position_names[[case]][match(pos, positions_examined)], " (", pos, " km)")
 }
+# panel title for last occurrences at an examined position, e.g.
+# "Last occurrences at the inner ramp (3 km)"
+# wrap: break the line after "at the" (for half width panels)
+lo_title = function(case, pos, wrap = FALSE) {
+  t = position_title(case, pos)
+  paste0("Last occurrences at the", if (wrap) "\n" else " ",
+         tolower(substr(t, 1, 1)), substring(t, 2))
+}
 # multi-line version for narrow places (e.g. section labels), wrapped at `width` characters
 position_label_wrapped = function(case, pos, width = 20) {
   nm = position_names[[case]][match(pos, positions_examined)]
@@ -127,8 +135,8 @@ width_1_col_cm = 9
 st_text_size = 8 / ggplot2::.pt # 8 pt text size of system tract labels (passed to geom_text)
 
 ## labels ##
-label_height_absolute = "Stratigraphic Height [m]"
-label_time_emt = "Elapsed Model Time [Myr]"
-label_wd = "Water Depth [m]"
-label_ext_rate = "Extinction Rate [#/Myr]"
+label_height_absolute = "Stratigraphic height [m]"
+label_time_emt = "Elapsed model time [Myr]"
+label_wd = "Water depth [m]"
+label_ext_rate = "Extinction rate [#/Myr]"
 q

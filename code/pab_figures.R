@@ -65,7 +65,7 @@ geom_labels = c(pl = "Platform", ra = "Ramp")
 #                        (quartiles share a colour, differ by linetype)
 stat_col = c(max = "#4F4F00", median = "#8F8F00", quant_1 = "#BDB76B", quant_3 = "#BDB76B")
 stat_lty = c(max = "solid", median = "solid", quant_1 = "dashed", quant_3 = "dotted")
-stat_labels = c(max = "Maximum", median = "Median", quant_1 = "1st Quartile", quant_3 = "3rd Quartile")
+stat_labels = c(max = "Maximum", median = "Median", quant_1 = "1st quartile", quant_3 = "3rd quartile")
 
 # discrete scales for distance from shore. Factor levels must be in the order of
 # pos. drop = FALSE keeps the colours fixed when a distance is absent from the data

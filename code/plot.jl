@@ -165,7 +165,7 @@ end
 
 function plot_sealevel!(ax::Axis, header::Header)
     sea_level = header.sea_level[end] |> in_units_of(u"m")
-    hlines!(ax, sea_level, color=:lightblue, linewidth=lw_sealevel, label="end sea level")
+    hlines!(ax, sea_level, color=:lightblue, linewidth=lw_sealevel, label="final sea level")
 end
 
 
@@ -492,7 +492,7 @@ function plot_supp_fig(filename, fig_no, title; coeval = collect(st_div),
     facies_cols = Makie.wong_colors()[1:n_facies]
     prof_elems = Any[LineElement(color = :lightblue, linewidth = lw_sealevel),
                      [PolyElement(color = :gray), LineElement(color = :black, linewidth = lw_main)]]
-    prof_labels = ["End sea level", "Initial topography"]
+    prof_labels = ["Final sea level", "Initial topography"]
     if show_loc
         push!(prof_elems, LineElement(color = pos_color, linewidth = pos_linewidth,
                                       linestyle = pos_linestyle))
@@ -551,8 +551,8 @@ plot_fig1 = function()
 
     # profiles (A, D) and Wheeler diagrams (E, G): systems tract boundaries
     # (solid), sampling locations (dashed), systems tract labels
-    cells = Dict(TAG1 => (prof = fig[1:2, 1:2], wheel = fig[3, 1:2], title = "Platform profile"),
-                 TAG2 => (prof = fig[1:2, 4:5], wheel = fig[3, 4:5], title = "Ramp profile"))
+    cells = Dict(TAG1 => (prof = fig[1:2, 1:2], wheel = fig[3, 1:2]),
+                 TAG2 => (prof = fig[1:2, 4:5], wheel = fig[3, 4:5]))
     prof_axes = Dict()
     ft = nothing
     for tag in (TAG1, TAG2)
@@ -560,7 +560,7 @@ plot_fig1 = function()
         adm = age_depth_model(header, data)
         ax = Axis(cells[tag].prof)
         sediment_profile!(ax, header, data, show_unconformities = true, show_coeval_lines = false,
-                          title = cells[tag].title)
+                          title = "$(tag_titles[tag]): Sediment profile")
         coeval_lines!(ax, header, data, adm, collect(st_div), linewidth = lw_ref, color = :black, linestyle = :solid)
         sampling_lines!(ax, ((minimum(adm) |> in_units_of(u"m")) - 20, 0))
         ax.xlabel = distance_label
@@ -569,6 +569,7 @@ plot_fig1 = function()
 
         ax = Axis(cells[tag].wheel)
         f = dominant_facies!(ax, header, data)
+        ax.title = "$(tag_titles[tag]): Wheeler diagram"
         tag == TAG1 && (ft = f)
         x_km = header.axes.x |> in_units_of(u"km")
         t_myr = header.axes.t |> in_units_of(u"Myr")
@@ -614,7 +615,7 @@ plot_fig1 = function()
            [LineElement(color = :lightblue, linewidth = lw_sealevel),
             [PolyElement(color = :gray), LineElement(color = :black, linewidth = lw_main)],
             LineElement(color = pos_color, linewidth = pos_linewidth, linestyle = pos_linestyle)],
-           ["End sea level", "Initial topography", "Sampling location"];
+           ["Final sea level", "Initial topography", "Sampling location"];
            framevisible = false, patchsize = (16, 10), rowgap = 2, valign = :bottom)
     Colorbar(bottom[1, 2], ft, vertical = false, width = 200,
              ticks = (1:3, ["Euphotic", "Oligophotic", "Aphotic"]),

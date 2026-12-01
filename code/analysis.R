@@ -32,9 +32,9 @@ plot_age_depth_models = function(pos, plot_st = TRUE){
   
   title_platform = "Platform"
   title_ramp = "Ramp"
-  x_lab_title = "Elapsed Model Time [Myr]"
+  x_lab_title = "Elapsed model time [Myr]"
   y_lab_title = label_height_absolute
-  legend_label = "Distance from Shore"
+  legend_label = "Distance from shore"
   distances_km = paste(pos, "km")
   
   for (case in cases){
@@ -263,7 +263,7 @@ plot_wd_strat_domain = function(pos = seq(3, 21, by = 3)){
                                              labels = position_label_wrapped(case, pos, width = 24),
                                              name = NULL)) +
       labs(y = label_wd,
-           x = "Stratigraphic Height [m]",
+           x = "Stratigraphic height [m]",
            title = title) +
       theme(legend.position = "none",
             panel.grid = element_blank(),
@@ -363,8 +363,8 @@ plot_condensation_ratio = function(pos){
                          sec.axis = dup_axis(breaks = offsets + sec_width / 2,
                                              labels = position_label_wrapped(case, pos, width = 24),
                                              name = NULL)) +
-      labs(y = "Condensation Ratio [-]",
-           x = "Stratigraphic Height [m]",
+      labs(y = "Condensation ratio [-]",
+           x = "Stratigraphic height [m]",
            title = title) +
       theme(legend.position = "none",
             panel.grid = element_blank(),
@@ -398,9 +398,9 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
   # no of extinctions observed
   n_locc = n_ext
   
-  y_axis_label = "Stratigraphic Height [m]"
-  legend_title = "Sampling Rate [Fossils/Myr]"
-  x_axis_label = "Sampling Rate [Fossils/Myr]"
+  y_axis_label = "Stratigraphic height [m]"
+  legend_title = "Sampling rate [fossils/Myr]"
+  x_axis_label = "Sampling rate [fossils/Myr]"
   title = title
   
   names = c("l_occ_h","rate")
@@ -470,7 +470,7 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
     labs(title = title,
          subtitle = legend_title,
          x = y_axis_label,
-         y = "Proportion of Extinctions") +
+         y = "Proportion of last occurrences") +
     theme(legend.position = "none",
           plot.subtitle = element_text(hjust = 0.5, face = "italic")) +
     theme_facet_tick()
@@ -482,7 +482,7 @@ plot_fig6 = function(seed){
   p = plot_lo_by_rate(case = "pl",
                       pos = positions_examined[3], 
                       rates = rates_used,
-                      title = paste0("Platform: ", position_title("pl", positions_examined[3])))
+                      title = lo_title("pl", positions_examined[3]))
   pab_save(p, fig = 6, cols = 2, height = 10)
 }
 plot_fig6(seed = seed_main + 5)
@@ -572,10 +572,10 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
     coord_flip() +
     scale_y_facet_tick(breaks = breaks_facet, labels = labels_facet) +
     labs(title = title,
-         subtitle = "Extinction Scenario",
-         y = "Proportion of Extinctions",
-         x = "Stratigraphic Height [m]",
-         fill = "Extinction Scenario") +
+         subtitle = "Extinction scenario",
+         y = "Proportion of last occurrences",
+         x = "Stratigraphic height [m]",
+         fill = "Extinction scenario") +
     theme(legend.position = "none",
           plot.subtitle = element_text(hjust = 0.5, face = "italic")) +
     theme_facet_tick()
@@ -588,19 +588,19 @@ plot_fig7 = function(seed){
   p1 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "pl",
-                                    title = position_title("pl", positions_examined[1]))
+                                    title = lo_title("pl", positions_examined[1], wrap = TRUE))
   p2 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "pl",
-                                    title = position_title("pl", positions_examined[3]))
+                                    title = lo_title("pl", positions_examined[3], wrap = TRUE))
   p3 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "ra",
-                                    title = position_title("ra", positions_examined[1]))
+                                    title = lo_title("ra", positions_examined[1], wrap = TRUE))
   p4 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "ra",
-                                    title = position_title("ra", positions_examined[3]))
+                                    title = lo_title("ra", positions_examined[3], wrap = TRUE))
   p = ggpubr::ggarrange(p1,
                         p2,
                         p3,
@@ -722,11 +722,11 @@ plot_spat_corr_ext = function(rate,
                        expand = c(0, 0),
                        sec.axis = dup_axis(breaks = offsets + sec_width / 2,
                                            labels = if (name_loc) position_label_wrapped(case, pos, width = 24) else paste(pos, "km"),
-                                           name = if (name_loc) NULL else "Distance from Shore")) +
+                                           name = if (name_loc) NULL else "Distance from shore")) +
     scale_fill_dist(pos) +
-    labs(y = "Proportion of Extinctions",
-         x = "Stratigraphic Height [m]",
-         fill = "Distance from Shore [km]") +
+    labs(y = "Proportion of last occurrences",
+         x = "Stratigraphic height [m]",
+         fill = "Distance from shore [km]") +
     theme(legend.position = "none",
           panel.grid = element_blank(),
           panel.background = element_rect(fill = "white"))
@@ -959,8 +959,8 @@ plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2
                          sec.axis = dup_axis(breaks = offsets + sec_width / 2,
                                              labels = position_label_wrapped(case, pos, width = 24),
                                              name = NULL)) +
-      labs(y = "Sampling Probability [-]",
-           x = "Stratigraphic Height [m]",
+      labs(y = "Sampling probability [-]",
+           x = "Stratigraphic height [m]",
            colour = "Organism",
            title = case_labels[[case]]) +
       theme(legend.position = "none",
@@ -1036,9 +1036,9 @@ plot_sed_rate = function(pos = positions_examined,
     geom_step(direction = "mid") +
     scale_colour_dist(pos) +
     labs(x = label_time_emt,
-         y = "Sedimentation Rate [m/Myr]",
+         y = "Sedimentation rate [m/Myr]",
          title = "Platform",
-         color = "Distance from Shore") +
+         color = "Distance from shore") +
     ylim(ext_factor * ylim) +
     # keep the y axis title clear of the tick labels
     theme(axis.title.y = element_text(margin = margin(r = 6)))
@@ -1069,7 +1069,7 @@ plot_sed_rate = function(pos = positions_examined,
     labs(x = label_time_emt,
          y = "Sedimentation rate [m/Myr]",
          title = "Ramp",
-         color = "Distance") +
+         color = "Distance from shore") +
     ylim(ext_factor * ylim) +
     # keep the y axis title clear of the tick labels
     theme(axis.title.y = element_text(margin = margin(r = 6)))
@@ -1131,9 +1131,9 @@ plot_completeness = function(){
     ggplot(aes(x = dist, y = comp, color = case)) + 
     geom_line() +
     ylim(c(0,100)) +
-    labs(x = "Distance from Shore [km]",
+    labs(x = "Distance from shore [km]",
          y = "Completeness [%]",
-         title = "Stratigraphic Completeness",
+         title = "Stratigraphic completeness",
          color = "Geometry") +
     scale_colour_manual(values = geom_col, labels = geom_labels) +
     theme(legend.position = c(0.1, 0.8))
@@ -1188,11 +1188,11 @@ plot_hiat_duration = function(pos, labels = LETTERS[1:2]){
                          expand = expansion(mult = c(0, 0.1)),
                          sec.axis = sec_axis(~., breaks = function(l) mean(l),
                                              labels = NULL,
-                                             name = "Distance from Shore [km]")) +
+                                             name = "Distance from shore [km]")) +
       facet_grid(dist ~ ., scales = "free_y", drop = FALSE) +
       ggtitle(title) +
-      labs(x = "Hiatus Duration [Myr]",
-           y = "Number of Hiatuses") +
+      labs(x = "Hiatus duration [Myr]",
+           y = "Number of hiatuses") +
       theme(legend.position = "none",
             strip.placement = "outside",
             strip.text.y = element_text(angle = 0, hjust = 0,
@@ -1242,9 +1242,9 @@ plot_no_of_hiat = function(){
   p = df |>
     ggplot(aes(x = dist, y = n, color = case)) +
     geom_line() +
-    labs(title = "Number of Hiatuses",
-         y = "Number of Hiatuses",
-         x = "Distance from Shore [km]",
+    labs(title = "Number of hiatuses",
+         y = "Number of hiatuses",
+         x = "Distance from shore [km]",
          color = "Geometry") +
     scale_colour_manual(values = geom_col, labels = geom_labels) +
     theme(legend.position = c(0.1,0.8))
@@ -1272,20 +1272,27 @@ plot_accumulated_sediment = function(){
   p = df |>
     ggplot(aes(x = dist, y = th, color = case)) +
     geom_line() +
-    labs(title = "Section Thickness",
-         y = "Section Thickness [m]",
-         x = "Distance from Shore [km]",
+    labs(title = "Section thickness",
+         y = "Section thickness [m]",
+         x = "Distance from shore [km]",
          color = "Geometry") +
     scale_colour_manual(values = geom_col, labels = geom_labels) +
     theme(legend.position = c(0.1, 0.85)) +
     ylim(c(0,max(df$th))) +
-    geom_hline(yintercept = subsidence_total, linetype = "dashed") 
+    geom_hline(data = data.frame(y = subsidence_total),
+               aes(yintercept = y, linetype = "Subsidence limit")) +
+    scale_linetype_manual(values = c("Subsidence limit" = "dashed"), name = NULL) +
+    # geometry and subsidence limit legends close together
+    theme(legend.spacing.y = unit(2, "pt"))
   return(p)
 }
 
 plot_sfig7 = function(){
   p1 = plot_no_of_hiat() + theme(legend.position = c(0.25, 0.85))
-  p2 = plot_accumulated_sediment() + theme(legend.position = c(0.25, 0.85))
+  # lower left: the only part of the panel free of data
+  p2 = plot_accumulated_sediment() +
+    theme(legend.position = c(0.25, 0.3),
+          legend.background = element_blank())
   p = ggpubr::ggarrange(p1, p2, nrow = 1, ncol = 2,
                         labels = LETTERS[1:2], font.label = pab_label_font)
   pab_save(p, fig = "S7", cols = 2, height = 10, dir = "figs/sm")
@@ -1331,7 +1338,7 @@ plot_gap_statistics = function(labels = LETTERS[1:2]){
     filter(case == "ra") |>
     ggplot(aes(x = dist, y = value, color = measure, linetype = measure)) +
     geom_line() +
-    labs(x = "Distance from Shore [km]",
+    labs(x = "Distance from shore [km]",
          y = "Value [Myr]",
          title = "Ramp",
          subtitle = "Hiatus statistics",
@@ -1349,7 +1356,7 @@ plot_gap_statistics = function(labels = LETTERS[1:2]){
     filter(case == "pl") |>
     ggplot(aes(x = dist, y = value, color = measure, linetype = measure)) +
     geom_line()  +
-    labs(x = "Distance from Shore [km]",
+    labs(x = "Distance from shore [km]",
          y = "Value [Myr]",
          title = "Platform",
          subtitle = "Hiatus statistics",
@@ -1374,11 +1381,11 @@ plot_gap_statistics = function(labels = LETTERS[1:2]){
 plot_prop_time_vs_height = function(pos, labels = LETTERS[1:2]){
   stopifnot(all(pos %in% distances))
   
-  x_label = "Proportion Cumulative Time [-]"
-  y_label = "Proportion Cumulative Height [-]"
+  x_label = "Proportion cumulative time [-]"
+  y_label = "Proportion cumulative height [-]"
   title_platform = "Platform"
   title_ramp = "Ramp"
-  legend_label = "Distance from Shore"
+  legend_label = "Distance from shore"
   
   names = c("prop_time", "prop_height", "dist", "case")
   df = data.frame(matrix(nrow = 0, ncol = length(names)))
@@ -1457,9 +1464,9 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
   st_sep_time_mod = c(-0.2,st_sep_time, 4.2)
   title_platform = "Platform"
   title_ramp = "Ramp"
-  x_lab_title = "Elapsed Model Time [Myr]"
+  x_lab_title = "Elapsed model time [Myr]"
   y_lab_title = label_wd
-  legend_label = "Distance from Shore"
+  legend_label = "Distance from shore"
   pos_interest = paste(pos, "km")
   
   col_names = c("wd", "t", "dist", "tag")
@@ -1566,7 +1573,7 @@ plot_sfig13_extinction_scenarios_time = function(){
                        height = rep(y_limit, length(st_labels_en)),
                        label = st_labels_en)
   plot_list = list()
-  titles = c("constant" = "Constant Extinction Rate",
+  titles = c("constant" = "Constant extinction rate",
              "TST" = "Extinction in TST",
              "HST" = "Extinction in HST",
              "RST" = "Extinction in RST",
@@ -1616,7 +1623,7 @@ plot_sfig14 = function(seed){
     pl_list[[i]] = plot_lo_by_rate(case = case,
                                    pos = pos[i],
                                    rates = rates,
-                                   title = position_title(case, pos[i]))
+                                   title = lo_title(case, pos[i], wrap = TRUE))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
@@ -1635,7 +1642,7 @@ plot_sfig15= function(seed){
     pl_list[[i]] = plot_lo_by_rate(case = case,
                                    pos = pos[i],
                                    rates = rates,
-                                   title = position_title(case, pos[i]))
+                                   title = lo_title(case, pos[i], wrap = TRUE))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
@@ -1654,7 +1661,7 @@ plot_sfig16 = function(seed){
     pl_list[[i]] = plot_ext_scenario_comparison(rate = rate,
                                                 dist = pos[i],
                                                 case = case,
-                                                title = position_title(case, pos[i]))
+                                                title = lo_title(case, pos[i], wrap = TRUE))
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
@@ -1673,7 +1680,7 @@ plot_sfig17 = function(seed){
     pl_list[[i]] = plot_ext_scenario_comparison(rate = rate,
                                                 dist = pos[i],
                                                 case = case,
-                                                title = position_title(case, pos[i]))
+                                                title = lo_title(case, pos[i], wrap = TRUE))
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
@@ -1691,11 +1698,11 @@ plot_sfig18 = function(seed){
   case = "pl"
   ext_scenario_names = names(ext_scen)
   pos = positions_examined
-  titles = c("constant" = "Platform, Constant Extinction Rate",
-             "HST" = "Platform, Extinction in HST",
-             "RST" = "Platform, Extinction in RST",
-             "LST" = "Platform, Extinction in LST",
-             "TST" = "Platform, Extinction in TST")
+  titles = c("constant" = "Platform: Constant extinction rate",
+             "HST" = "Platform: Extinction in HST",
+             "RST" = "Platform: Extinction in RST",
+             "LST" = "Platform: Extinction in LST",
+             "TST" = "Platform: Extinction in TST")
   plot_list = list()
   for (i in seq_along(ext_scenario_names)){
     plot_list[[i]] = plot_spat_corr_ext(rate = rate,
@@ -1720,11 +1727,11 @@ plot_sfig19 = function(seed){
   ext_scenario_names = names(ext_scen)
   pos = positions_examined
   plot_list = list()
-  titles = c("constant" = "Ramp, Constant Extinction Rate",
-             "HST" = "Ramp, Extinction in HST",
-             "RST" = "Ramp, Extinction in RST",
-             "LST" = "Ramp, Extinction in LST",
-             "TST" = "Ramp, Extinction in TST")
+  titles = c("constant" = "Ramp: Constant extinction rate",
+             "HST" = "Ramp: Extinction in HST",
+             "RST" = "Ramp: Extinction in RST",
+             "LST" = "Ramp: Extinction in LST",
+             "TST" = "Ramp: Extinction in TST")
   for (i in seq_along(ext_scenario_names)){
     plot_list[[i]] = plot_spat_corr_ext(rate = rate,
                                         case = case,
