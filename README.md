@@ -36,7 +36,7 @@ For reproducibility instructions, see REPRODUCEME.md
 
 ## Requirements
 
-Base R v4.5.3 and the RStudio IDE, Julia 1.12.6
+Base R v4.6.2 and the RStudio IDE, Julia 1.12.6
 
 ## Repository structure
 
