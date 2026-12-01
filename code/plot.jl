@@ -64,6 +64,47 @@ const pab_theme = Theme(
 panel_label!(fig, rows, cols, txt) = Label(fig[rows, cols, TopLeft()], txt;
     fontsize = 10, font = :bold, padding = (0, 6, 4, 0), halign = :right)
 
+# CRC-32 (ISO 3309, as used by PNG) of the bytes in `data`
+function png_crc32(data)
+    crc = 0xffffffff
+    for b in data
+        crc ⊻= UInt32(b)
+        for _ in 1:8
+            crc = (crc & 0x00000001) != 0 ? (crc >> 1) ⊻ 0xedb88320 : crc >> 1
+        end
+    end
+    return ~crc
+end
+
+# set the resolution stored in a PNG (pHYs chunk) to `dpi`, leaving the pixels
+# untouched. Programs like Word use it to determine the physical image size
+function set_png_dpi!(file, dpi)
+    bytes = read(file)
+    be32(x) = reinterpret(UInt8, [hton(UInt32(x))])
+    ppm = round(UInt32, dpi / 0.0254) # pixels per metre
+    data = vcat(Vector{UInt8}("pHYs"), be32(ppm), be32(ppm), UInt8[1]) # unit: metre
+    chunk = vcat(be32(9), data, be32(png_crc32(data)))
+    # walk the chunks: replace an existing pHYs chunk, otherwise insert after IHDR
+    i = 9 # first chunk, after the 8 byte signature
+    ihdr_end = nothing
+    while i <= length(bytes) - 11
+        len = Int(ntoh(reinterpret(UInt32, bytes[i:i+3])[1]))
+        type = String(bytes[i+4:i+7])
+        chunk_end = i + 12 + len - 1
+        if type == "IHDR"
+            ihdr_end = chunk_end
+        elseif type == "pHYs"
+            write(file, vcat(bytes[1:i-1], chunk, bytes[chunk_end+1:end]))
+            return file
+        elseif type == "IDAT"
+            break # pHYs must precede the image data
+        end
+        i = chunk_end + 1
+    end
+    write(file, vcat(bytes[1:ihdr_end], chunk, bytes[ihdr_end+1:end]))
+    return file
+end
+
 # save as vector PDF (fonts embedded by Cairo) plus a 600 dpi PNG preview
 function pab_save(fig, fig_no, cols; dir = "figs/ms")
     w, h = fig.scene.viewport[].widths
@@ -73,7 +114,12 @@ function pab_save(fig, fig_no, cols; dir = "figs/ms")
     mkpath(dir)
     stem = joinpath(dir, "Fig$(fig_no)_$(cols)col")
     save("$(stem).pdf", fig; pt_per_unit = 1)
-    save("$(stem).png", fig; px_per_unit = 600 / 72)
+    # 1 unit = 1 pt, so 600/72 px per unit gives 600 dpi. CairoMakie stores the
+    # resolution assuming 1 unit = 1/96 inch (800 dpi here), which makes e.g. Word
+    # import the PNG at 3/4 of its size: overwrite it with the actual 600 dpi
+    png_dpi = 600
+    save("$(stem).png", fig; px_per_unit = png_dpi / 72)
+    set_png_dpi!("$(stem).png", png_dpi)
     return stem
 end
 const Rate = typeof(1.0u"m/Myr")
@@ -542,8 +588,8 @@ plot_sfig1() = plot_supp_fig("data/$(TAG1)_prerun.h5", "S1", "Platform pre-run";
 plot_sfig2() = plot_supp_fig("data/$(TAG2)_prerun.h5", "S2", "Ramp pre-run";
                              coeval = coeval_prerun, st_names = false)
 # transitions: same sea level as the main runs
-plot_sfig20() = plot_supp_fig("data/platform_to_ramp.h5", "S20", "Platform to ramp")
-plot_sfig21() = plot_supp_fig("data/ramp_to_platform.h5", "S21", "Ramp to platform")
+plot_sfig17() = plot_supp_fig("data/platform_to_ramp.h5", "S17", "Platform to ramp")
+plot_sfig18() = plot_supp_fig("data/ramp_to_platform.h5", "S18", "Ramp to platform")
 
 
 plot_fig1 = function()
@@ -649,6 +695,6 @@ Plot.with_theme(Plot.pab_theme) do
     Plot.plot_sfig2()
     Plot.plot_sfig3()
     Plot.plot_sfig4()
-    Plot.plot_sfig20()
-    Plot.plot_sfig21()
+    Plot.plot_sfig17()
+    Plot.plot_sfig18()
 end

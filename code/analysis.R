@@ -282,7 +282,125 @@ plot_fig3 = function(){
 }
 plot_fig3()
 
-#### Figure 4: condensation ratio ####
+#### Figure 4: Sampling probability vs. water depth and stratigraphic height ####
+plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2){
+  case_labels = c(pl = "Platform", ra = "Ramp")
+  
+  # Panel A: sampling probability vs water depth
+  wd_max = max(c(sapply(wd_pl, function(x) max(x$wd)),
+                 sapply(wd_ra, function(x) max(x$wd))))
+  wds = seq(from = wd_min, to = wd_max, by = wd_res)
+  df_wd = bind_rows(lapply(names(niche_list), function(n)
+    data.frame(wd = wds,
+               sampling_prob = niche_list[[n]](wds),
+               name = factor(n, levels = names(niche_list)))))
+  # black / greys, with linetype as redundant cue (colours are reserved for
+  # distance, sampling rate and extinction scenario)
+  org_cols = org_col
+  p_wd = ggplot(df_wd, aes(x = wd, y = sampling_prob, colour = name, linetype = name)) +
+    geom_line() +
+    scale_colour_manual(values = org_cols) +
+    scale_y_continuous(limits = c(0, 1)) +
+    labs(x = "Water depth [m]",
+         y = "Sampling probability",
+         colour = "Organism",
+         linetype = "Organism")
+  
+  # Panels B and C: sampling probability vs stratigraphic height. Sections are
+  # plotted side by side in one panel (as in Figure 5). Each section occupies
+  # [offset, offset + sec_width], where the sampling probability is mapped on
+  # linear scale
+  pos = positions_examined
+  sec_width = 0.75
+  offsets = seq_along(pos) - 1
+  # probability 1 is placed at 70 % of the section width, leaving room for the
+  # systems tract labels at the right edge
+  p_top = 1 / 0.7
+  to_panel = function(p, offset) offset + sec_width * p / p_top
+  tick_vals = c(0, 0.5, 1)
+  tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
+  tick_labs = rep(c("0", "0.5", "1"), length(offsets))
+  df_sec = data.frame(ymin = offsets, ymax = offsets + sec_width)
+  
+  get_sampling_prob = function(case){
+    bind_rows(lapply(seq_along(pos), function(i){
+      idx = which(distances == pos[i])
+      adm = adm_comb[[case]][[idx]]
+      wd_loc = wd_comb[[case]][[idx]]
+      wd_fun = approxfun(x = wd_loc$t, y = wd_loc$wd, rule = 2)
+      h_sampled = seq(from = 0.5 * h_res, to = admtools::max_height(adm), by = h_res)
+      wd_at_h = h_sampled |> strat_to_time(adm) |> wd_fun()
+      bind_rows(lapply(names(niche_list), function(n)
+        data.frame(height = h_sampled,
+                   x_plot = to_panel(niche_list[[n]](wd_at_h), offsets[i]),
+                   section = pos[i],
+                   name = factor(n, levels = names(niche_list)))))
+    }))
+  }
+  
+  plot_system = function(case){
+    get_sampling_prob(case) |>
+      ggplot(aes(x = height, y = x_plot, colour = name, linetype = name,
+                 group = interaction(name, section))) +
+      geom_rect(data = df_sec,
+                aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
+                inherit.aes = FALSE,
+                fill = "grey92") +
+      geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
+                aes(x = height, y = x_plot, group = boundary),
+                inherit.aes = FALSE,
+                color = "grey40",
+                linewidth = lw_corr) +
+      geom_top_line(case, pos, offsets, sec_width) +
+      geom_line() +
+      scale_colour_manual(values = org_cols) +
+      geom_text(data = get_st_labels(case, pos, offsets, sec_width),
+                aes(x = height, y = x_plot, label = label),
+                inherit.aes = FALSE,
+                hjust = 1.1,
+                size = st_text_size) +
+      coord_flip() +
+      scale_y_continuous(breaks = tick_pos,
+                         labels = tick_labs,
+                         limits = c(-0.05, max(offsets) + sec_width + 0.05),
+                         expand = c(0, 0),
+                         sec.axis = dup_axis(breaks = offsets + sec_width / 2,
+                                             labels = position_label_wrapped(case, pos, width = 24),
+                                             name = NULL)) +
+      labs(y = "Sampling probability [-]",
+           x = "Stratigraphic height [m]",
+           colour = "Organism",
+           title = case_labels[[case]]) +
+      theme(legend.position = "none",
+            panel.grid = element_blank(),
+            panel.background = element_rect(fill = "white"))
+  }
+  
+  leg = get_legend(p_wd + theme(legend.position = "bottom"))
+  row1 = ggarrange(NULL, p_wd, NULL, nrow = 1, widths = c(1, 3, 1), legend = "none")
+  row2 = plot_system("pl")
+  row3 = plot_system("ra")
+  p = ggarrange(row1, row2, row3,
+                ncol = 1,
+                nrow = 3,
+                heights = c(1, 1.2, 1.2),
+                labels = c("A", "B", "C"),
+                font.label = pab_label_font,
+                common.legend = TRUE,
+                legend.grob = leg,
+                legend = "bottom")
+  return(p)
+}
+
+plot_fig4 = function(){
+  niche_list = list("Stenotopic" = snd_niche(opt = 3, tol = 10, cutoff_val = 0),
+                    "Mesotopic" = snd_niche(opt = 20, tol = 20, cutoff_val = 0),
+                    "Eurytopic" = snd_niche(opt = 50, tol = 40, cutoff_val = 0))
+  pab_save(plot_sampling_prob(niche_list = niche_list), fig = 4, cols = 2, height = 24)
+}
+plot_fig4()
+
+#### Figure 5: condensation ratio ####
 plot_condensation_ratio = function(pos){
   # pos: distance from shore
   stopifnot(all(pos %in% distances))
@@ -380,13 +498,13 @@ plot_condensation_ratio = function(pos){
   return(p3)
 }
 
-plot_fig4 = function(){
+plot_fig5 = function(){
   p = plot_condensation_ratio(pos = positions_examined)
-  pab_save(p, fig = 4, cols = 2, height = 16)
+  pab_save(p, fig = 5, cols = 2, height = 16)
 }
-plot_fig4()
+plot_fig5()
 
-#### Figure 6: Abundance bias on last occurrences ####
+#### Figure 7: Abundance bias on last occurrences ####
 plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
   # case: "ra" or "pl", which simulation?
   # pos: distance from shore (in km)
@@ -430,7 +548,7 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
   df$rate = factor(df$rate, levels = rates, labels = rate_labels)
 
   # one facet per sampling rate, histogram of last occurrence heights as
-  # proportion of last occurrences per rate (same layout as Figure 7)
+  # proportion of last occurrences per rate (same layout as Figure 8)
   p1 = df |>
     filter(is.finite(l_occ_h)) |>
     ggplot(aes(x = l_occ_h, fill = rate)) +
@@ -477,17 +595,17 @@ plot_lo_by_rate = function(case, pos, rates, title, plot_st = TRUE){
   return(p1)
 }
 
-plot_fig6 = function(seed){
+plot_fig7 = function(seed){
   set.seed(seed)
   p = plot_lo_by_rate(case = "pl",
                       pos = positions_examined[3], 
                       rates = rates_used,
                       title = position_title("pl", positions_examined[3]))
-  pab_save(p, fig = 6, cols = 2, height = 10)
+  pab_save(p, fig = 7, cols = 2, height = 10)
 }
-plot_fig6(seed = seed_main + 5)
+plot_fig7(seed = seed_main + 5)
 
-#### Figure 7: Extinctions by systems tract ####
+#### Figure 8: Extinctions by systems tract ####
 plot_ext_scenario_comparison = function(rate, dist, case, title){
   # rate: rate of fossil occurrences per Myr for each taxon
   # dist: distance from shore
@@ -582,7 +700,7 @@ plot_ext_scenario_comparison = function(rate, dist, case, title){
   return(p)
 }
 
-plot_fig7 = function(seed){
+plot_fig8 = function(seed){
   set.seed(seed)
   rate = systract_com_rate # sampling rate
   p1 = plot_ext_scenario_comparison(rate = rate,
@@ -609,11 +727,11 @@ plot_fig7 = function(seed){
                         nrow = 2,
                         labels = LETTERS[1:4],
                 font.label = pab_label_font)
-  pab_save(p, fig = 7, cols = 2, height = 20)
+  pab_save(p, fig = 8, cols = 2, height = 20)
 }
-plot_fig7(seed = seed_main + 6)
+plot_fig8(seed = seed_main + 6)
 
-#### Figure 8: Spatial correlation of extinction scenarios ####
+#### Figure 9: Spatial correlation of extinction scenarios ####
 plot_spat_corr_ext = function(rate, 
                               case, 
                               ext_sce,
@@ -733,7 +851,7 @@ plot_spat_corr_ext = function(rate,
   return(p)
 }
 
-plot_fig8 = function(seed){
+plot_fig9 = function(seed){
   set.seed(seed)
   rate = 10
   p1 = plot_spat_corr_ext(rate = rate,
@@ -750,9 +868,9 @@ plot_fig8 = function(seed){
     labs(title = "Ramp")
   p = ggpubr::ggarrange(p1, p2, nrow = 2, ncol = 1, labels = LETTERS[1:2],
                          font.label = pab_label_font)
-  pab_save(p, fig = 8, cols = 2, height = 16)
+  pab_save(p, fig = 9, cols = 2, height = 16)
 }
-plot_fig8(seed = seed_main + 7)
+plot_fig9(seed = seed_main + 7)
 
 #### Figure 10: Range offset ####
 plot_range_offset = function(seed){
@@ -873,125 +991,6 @@ plot_range_offset = function(seed){
 }
 
 pab_save(plot_range_offset(seed_main + 37), fig = 10, cols = 2, height = 18)
-
-#### Figure 11: Sampling probability vs. water depth and stratigraphic height ####
-plot_sampling_prob = function(niche_list, wd_min = -3, wd_res = 0.1, h_res = 1.2){
-  case_labels = c(pl = "Platform", ra = "Ramp")
-  
-  # Panel A: sampling probability vs water depth
-  wd_max = max(c(sapply(wd_pl, function(x) max(x$wd)),
-                 sapply(wd_ra, function(x) max(x$wd))))
-  wds = seq(from = wd_min, to = wd_max, by = wd_res)
-  df_wd = bind_rows(lapply(names(niche_list), function(n)
-    data.frame(wd = wds,
-               sampling_prob = niche_list[[n]](wds),
-               name = factor(n, levels = names(niche_list)))))
-  # black / greys, with linetype as redundant cue (colours are reserved for
-  # distance, sampling rate and extinction scenario)
-  org_cols = org_col
-  p_wd = ggplot(df_wd, aes(x = wd, y = sampling_prob, colour = name, linetype = name)) +
-    geom_line() +
-    scale_colour_manual(values = org_cols) +
-    scale_y_continuous(limits = c(0, 1)) +
-    labs(x = "Water depth [m]",
-         y = "Sampling probability",
-         colour = "Organism",
-         linetype = "Organism")
-  
-  # Panels B and C: sampling probability vs stratigraphic height. Sections are
-  # plotted side by side in one panel (as in Figure 4). Each section occupies
-  # [offset, offset + sec_width], where the sampling probability is mapped on
-  # linear scale
-  pos = positions_examined
-  sec_width = 0.75
-  offsets = seq_along(pos) - 1
-  # probability 1 is placed at 70 % of the section width, leaving room for the
-  # systems tract labels at the right edge
-  p_top = 1 / 0.7
-  to_panel = function(p, offset) offset + sec_width * p / p_top
-  tick_vals = c(0, 0.5, 1)
-  tick_pos = as.vector(sapply(offsets, function(o) to_panel(tick_vals, o)))
-  tick_labs = rep(c("0", "0.5", "1"), length(offsets))
-  df_sec = data.frame(ymin = offsets, ymax = offsets + sec_width)
-  
-  get_sampling_prob = function(case){
-    bind_rows(lapply(seq_along(pos), function(i){
-      idx = which(distances == pos[i])
-      adm = adm_comb[[case]][[idx]]
-      wd_loc = wd_comb[[case]][[idx]]
-      wd_fun = approxfun(x = wd_loc$t, y = wd_loc$wd, rule = 2)
-      h_sampled = seq(from = 0.5 * h_res, to = admtools::max_height(adm), by = h_res)
-      wd_at_h = h_sampled |> strat_to_time(adm) |> wd_fun()
-      bind_rows(lapply(names(niche_list), function(n)
-        data.frame(height = h_sampled,
-                   x_plot = to_panel(niche_list[[n]](wd_at_h), offsets[i]),
-                   section = pos[i],
-                   name = factor(n, levels = names(niche_list)))))
-    }))
-  }
-  
-  plot_system = function(case){
-    get_sampling_prob(case) |>
-      ggplot(aes(x = height, y = x_plot, colour = name, linetype = name,
-                 group = interaction(name, section))) +
-      geom_rect(data = df_sec,
-                aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
-                inherit.aes = FALSE,
-                fill = "grey92") +
-      geom_path(data = get_corr_lines(case, pos, offsets, sec_width),
-                aes(x = height, y = x_plot, group = boundary),
-                inherit.aes = FALSE,
-                color = "grey40",
-                linewidth = lw_corr) +
-      geom_top_line(case, pos, offsets, sec_width) +
-      geom_line() +
-      scale_colour_manual(values = org_cols) +
-      geom_text(data = get_st_labels(case, pos, offsets, sec_width),
-                aes(x = height, y = x_plot, label = label),
-                inherit.aes = FALSE,
-                hjust = 1.1,
-                size = st_text_size) +
-      coord_flip() +
-      scale_y_continuous(breaks = tick_pos,
-                         labels = tick_labs,
-                         limits = c(-0.05, max(offsets) + sec_width + 0.05),
-                         expand = c(0, 0),
-                         sec.axis = dup_axis(breaks = offsets + sec_width / 2,
-                                             labels = position_label_wrapped(case, pos, width = 24),
-                                             name = NULL)) +
-      labs(y = "Sampling probability [-]",
-           x = "Stratigraphic height [m]",
-           colour = "Organism",
-           title = case_labels[[case]]) +
-      theme(legend.position = "none",
-            panel.grid = element_blank(),
-            panel.background = element_rect(fill = "white"))
-  }
-  
-  leg = get_legend(p_wd + theme(legend.position = "bottom"))
-  row1 = ggarrange(NULL, p_wd, NULL, nrow = 1, widths = c(1, 3, 1), legend = "none")
-  row2 = plot_system("pl")
-  row3 = plot_system("ra")
-  p = ggarrange(row1, row2, row3,
-                ncol = 1,
-                nrow = 3,
-                heights = c(1, 1.2, 1.2),
-                labels = c("A", "B", "C"),
-                font.label = pab_label_font,
-                common.legend = TRUE,
-                legend.grob = leg,
-                legend = "bottom")
-  return(p)
-}
-
-plot_fig11 = function(){
-  niche_list = list("Stenotopic" = snd_niche(opt = 3, tol = 10, cutoff_val = 0),
-                    "Mesotopic" = snd_niche(opt = 20, tol = 20, cutoff_val = 0),
-                    "Eurytopic" = snd_niche(opt = 50, tol = 40, cutoff_val = 0))
-  pab_save(plot_sampling_prob(niche_list = niche_list), fig = 11, cols = 2, height = 24)
-}
-plot_fig11()
-
 
 
 
@@ -1456,7 +1455,7 @@ plot_sfig8 = function(){
 }
 plot_sfig8()
 
-#### Supp Figure 12: Water depths in time domain ####
+#### Supp Figure 9: Water depths in time domain ####
 plot_wd_time_domain = function(pos, plot_st = TRUE){
   # pos: positions for water depth
   # plot_st: plot systems tracts?
@@ -1545,15 +1544,15 @@ plot_wd_time_domain = function(pos, plot_st = TRUE){
   return(p3)
 }
 
-plot_sfig12 = function(){
+plot_sfig9 = function(){
   p = plot_wd_time_domain(pos = positions_examined)
-  pab_save(p, fig = "S12", cols = 2, height = 10, dir = "figs/sm")
+  pab_save(p, fig = "S9", cols = 2, height = 10, dir = "figs/sm")
 }
-plot_sfig12()
+plot_sfig9()
 
 
-#### Supp Figure 13: Extinction scenarios ####
-plot_sfig13_extinction_scenarios_time = function(){
+#### Supp Figure 10: Extinction scenarios ####
+plot_sfig10_extinction_scenarios_time = function(){
   y_limit = 1700
   names = c("t", "rate", "ext_scen")
   df = data.frame(matrix(nrow = 0, ncol = length(names)))
@@ -1604,15 +1603,15 @@ plot_sfig13_extinction_scenarios_time = function(){
                 nrow = 3,
                 ncol = 2,
                 labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S13", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S10", cols = 2, height = 20, dir = "figs/sm")
 }
-plot_sfig13_extinction_scenarios_time()
+plot_sfig10_extinction_scenarios_time()
 
 
 
-#### Supp Figure 14 and 15: Signor lipps effect in ramp and platform ####
+#### Supp Figure 11 and 12: Signor lipps effect in ramp and platform ####
 
-plot_sfig14 = function(seed){
+plot_sfig11 = function(seed){
   # plot signor-lipps effect for all positions in platform
   set.seed(seed)
   rates = rates_used
@@ -1627,11 +1626,11 @@ plot_sfig14 = function(seed){
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S14", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S11", cols = 2, height = 20, dir = "figs/sm")
 }
-plot_sfig14(seed = seed_supp + 13)
+plot_sfig11(seed = seed_supp + 13)
 
-plot_sfig15= function(seed){
+plot_sfig12 = function(seed){
   # plot signor-lipps effect for all positions in ramp
   set.seed(seed)
   rates = rates_used
@@ -1646,12 +1645,12 @@ plot_sfig15= function(seed){
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S15", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S12", cols = 2, height = 20, dir = "figs/sm")
 }
-plot_sfig15(seed = seed_supp + 14)
+plot_sfig12(seed = seed_supp + 14)
 
-#### Supp Figures 16 and 17: Extinction scenarios ####
-plot_sfig16 = function(seed){
+#### Supp Figures 13 and 14: Extinction scenarios ####
+plot_sfig13 = function(seed){
   set.seed(seed)
   pos = positions_examined
   case = "pl"
@@ -1666,11 +1665,11 @@ plot_sfig16 = function(seed){
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
                 labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S16", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S13", cols = 2, height = 20, dir = "figs/sm")
 }
-plot_sfig16(seed = seed_supp + 15)
+plot_sfig13(seed = seed_supp + 15)
 
-plot_sfig17 = function(seed){
+plot_sfig14 = function(seed){
   set.seed(seed)
   pos = positions_examined
   case = "ra"
@@ -1685,14 +1684,14 @@ plot_sfig17 = function(seed){
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
                 labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S17", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S14", cols = 2, height = 20, dir = "figs/sm")
 }
 
-plot_sfig17(seed = seed_supp + 16)
+plot_sfig14(seed = seed_supp + 16)
 
-#### Supp Figures 18 and 19: Spatial correlations of extinction scenarios ####
+#### Supp Figures 15 and 16: Spatial correlations of extinction scenarios ####
 
-plot_sfig18 = function(seed){
+plot_sfig15 = function(seed){
   set.seed(seed)
   rate = spat_comp_rate
   case = "pl"
@@ -1715,12 +1714,12 @@ plot_sfig18 = function(seed){
                 ncol = 2,
                 nrow = 3,
                 labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S18", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S15", cols = 2, height = 20, dir = "figs/sm")
   
 }
-plot_sfig18(seed = seed_supp + 17)
+plot_sfig15(seed = seed_supp + 17)
 
-plot_sfig19 = function(seed){
+plot_sfig16 = function(seed){
   set.seed(seed)
   rate = spat_comp_rate
   case = "ra"
@@ -1743,8 +1742,8 @@ plot_sfig19 = function(seed){
                 ncol = 2,
                 nrow = 3,
                 labels = LETTERS[1:5], font.label = pab_label_font)
-  pab_save(p, fig = "S19", cols = 2, height = 20, dir = "figs/sm")
+  pab_save(p, fig = "S16", cols = 2, height = 20, dir = "figs/sm")
   
 }
 
-plot_sfig19(seed = seed_supp + 18)
+plot_sfig16(seed = seed_supp + 18)

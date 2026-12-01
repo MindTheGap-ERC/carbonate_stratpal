@@ -12,7 +12,7 @@ data/*.h5
 *.jpeg
 *.png
 *.pdf
-!figs/ms/fig5.pdf
+!figs/ms/fig6.pdf
 
 # don't save data files
 *.csv
