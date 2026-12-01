@@ -98,14 +98,6 @@ position_names = list(
 position_title = function(case, pos) {
   paste0(position_names[[case]][match(pos, positions_examined)], " (", pos, " km)")
 }
-# panel title for last occurrences at an examined position, e.g.
-# "Last occurrences at the inner ramp (3 km)"
-# wrap: break the line after "at the" (for half width panels)
-lo_title = function(case, pos, wrap = FALSE) {
-  t = position_title(case, pos)
-  paste0("Last occurrences at the", if (wrap) "\n" else " ",
-         tolower(substr(t, 1, 1)), substring(t, 2))
-}
 # multi-line version for narrow places (e.g. section labels), wrapped at `width` characters
 position_label_wrapped = function(case, pos, width = 20) {
   nm = position_names[[case]][match(pos, positions_examined)]
@@ -116,7 +108,6 @@ position_label_wrapped = function(case, pos, width = 20) {
 
 #### Rates of foss occ ####
 rates_used = c(2,5,10,22,46,100)
-rates_shortened = c(3,10,30,100)
 spat_comp_rate = 30 # rate used for the spatial comparison
 systract_com_rate = 10 # sampling rate used for comparison of systems tracts
 

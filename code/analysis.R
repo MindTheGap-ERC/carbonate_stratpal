@@ -482,7 +482,7 @@ plot_fig6 = function(seed){
   p = plot_lo_by_rate(case = "pl",
                       pos = positions_examined[3], 
                       rates = rates_used,
-                      title = lo_title("pl", positions_examined[3]))
+                      title = position_title("pl", positions_examined[3]))
   pab_save(p, fig = 6, cols = 2, height = 10)
 }
 plot_fig6(seed = seed_main + 5)
@@ -588,19 +588,19 @@ plot_fig7 = function(seed){
   p1 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "pl",
-                                    title = lo_title("pl", positions_examined[1], wrap = TRUE))
+                                    title = position_title("pl", positions_examined[1]))
   p2 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "pl",
-                                    title = lo_title("pl", positions_examined[3], wrap = TRUE))
+                                    title = position_title("pl", positions_examined[3]))
   p3 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[1],
                                     case = "ra",
-                                    title = lo_title("ra", positions_examined[1], wrap = TRUE))
+                                    title = position_title("ra", positions_examined[1]))
   p4 = plot_ext_scenario_comparison(rate = rate,
                                     dist = positions_examined[3],
                                     case = "ra",
-                                    title = lo_title("ra", positions_examined[3], wrap = TRUE))
+                                    title = position_title("ra", positions_examined[3]))
   p = ggpubr::ggarrange(p1,
                         p2,
                         p3,
@@ -1623,7 +1623,7 @@ plot_sfig14 = function(seed){
     pl_list[[i]] = plot_lo_by_rate(case = case,
                                    pos = pos[i],
                                    rates = rates,
-                                   title = lo_title(case, pos[i], wrap = TRUE))
+                                   title = position_title(case, pos[i]))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
@@ -1642,7 +1642,7 @@ plot_sfig15= function(seed){
     pl_list[[i]] = plot_lo_by_rate(case = case,
                                    pos = pos[i],
                                    rates = rates,
-                                   title = lo_title(case, pos[i], wrap = TRUE))
+                                   title = position_title(case, pos[i]))
   }
   p = ggarrange( plotlist = pl_list, nrow = 3, ncol = 2,
                  labels = LETTERS[1:5], font.label = pab_label_font)
@@ -1661,7 +1661,7 @@ plot_sfig16 = function(seed){
     pl_list[[i]] = plot_ext_scenario_comparison(rate = rate,
                                                 dist = pos[i],
                                                 case = case,
-                                                title = lo_title(case, pos[i], wrap = TRUE))
+                                                title = position_title(case, pos[i]))
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
@@ -1680,7 +1680,7 @@ plot_sfig17 = function(seed){
     pl_list[[i]] = plot_ext_scenario_comparison(rate = rate,
                                                 dist = pos[i],
                                                 case = case,
-                                                title = lo_title(case, pos[i], wrap = TRUE))
+                                                title = position_title(case, pos[i]))
   }
   
   p = ggarrange(plotlist = pl_list, nrow = 3, ncol = 2,
@@ -1748,68 +1748,3 @@ plot_sfig19 = function(seed){
 }
 
 plot_sfig19(seed = seed_supp + 18)
-
-
-
-  #### Parameter scan: extinction scenario by rate ####
-
-set.seed(seed_supp + 19)
-plot_ext_scen_by_rate = function(rate, pos = c(3,10.5)){
-  # compare ext scenarios at different locations
-  p1 = plot_ext_scenario_comparison(rate = rate, 
-                                    dist = pos[1],
-                                    case = "ra",
-                                    title = "Platform top")
-  p2 = plot_ext_scenario_comparison(rate = rate, 
-                                    dist = pos[2],
-                                    case = "ra", title = "Platform distal slope")
-  p3 = ggpubr::ggarrange(p1,p2, ncol = 2, nrow =1, common.legend = TRUE, legend = "bottom", labels = LETTERS[1:2])
-  name = paste0("figs/lo_comp_different_ext_scenarios_rate_", rate, ".png")
-  ggsave(filename = name,
-         plot = p3)
-}
-
-for (rate in c(1,3,10,30,100,300,1000,3000)){
-  plot_ext_scen_by_rate(rate = rate)
-}
-
-
-#### UNUSED FIGURE: comparison of extinction scenarios ####
-
-plot_lo_comparison = function(){
-  rates = rates_shortened
-  p1 = plot_lo_by_rate(case = "pl",
-                       pos = 3, 
-                       rates = rates,
-                       title = 'Platform top')
-  p2 = plot_lo_by_rate(case = "pl",
-                       pos = 10.5, 
-                       rates = rates,
-                       title = 'Platform ramp')
-  p3 = ggpubr::ggarrange(p1, p2, ncol = 2, nrow = 1, labels = LETTERS[1:2], common.legend = TRUE, legend = "bottom") 
-  return(p3)
-}
-
-plot_figUNKNOWN = function(seed){
-  set.seed(seed)
-  p = plot_lo_comparison()
-  ggsave("figs/ms_unknown_fig_no.png", p)
-}
-plot_figUNKNOWN(seed = seed_supp + 20)
-
-#### Figures: spatial comparison of extinction scenarios ####
-set.seed(seed_supp + 21)
-if (!dir.exists("figs/spat_comp/")){dir.create("figs/spat_comp/", recursive = TRUE)}
-for (case in cases){
-  for (ext_scenario in names(ext_scen)){
-    for (rate in c(5,10,30)){
-      p = plot_spat_corr_ext(rate = rate, 
-                             case = case, 
-                             ext_sce = ext_scenario,
-                             pos = positions_examined)
-      p
-      ggsave(filename = paste0("figs/spat_comp/spat_comp_",case, "_", rate, "_", ext_scenario,".png"))
-    }
-  }
-}
-
